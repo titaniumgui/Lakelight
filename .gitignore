@@ -1,0 +1,14 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+*.apk
+*.jks
+*.keystore
+.idea/
+.claude/
+# Signing material and built releases
+keystore.properties
+release/
+# Early experiment, kept locally only
+voice-test/
