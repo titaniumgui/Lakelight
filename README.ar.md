@@ -9,18 +9,19 @@
 من تطوير **Abdelrahman Fathy** و**Hassan Khallaf**.
 
 <p>
-  <img src="docs/screenshots/home.png" width="200" alt="الشاشة الرئيسية وبطاقة الصورة الكبرى">
-  <img src="docs/screenshots/goal.png" width="200" alt="صفحة هدف مع المواظبة وتقدّم اليوم">
-  <img src="docs/screenshots/path.png" width="200" alt="المحطات والهدف المستقبلي والملاحظات">
-  <img src="docs/screenshots/stats.png" width="200" alt="التقدّم المسجل حسب النشاط">
+  <img src="docs/screenshots/ar/home.png" width="200" alt="الشاشة الرئيسية وبطاقة الصورة الكبرى">
+  <img src="docs/screenshots/ar/goal.png" width="200" alt="صفحة هدف مع المواظبة وتقدّم اليوم">
+  <img src="docs/screenshots/ar/path.png" width="200" alt="المحطات والهدف المستقبلي والملاحظات">
+  <img src="docs/screenshots/ar/stats.png" width="200" alt="التقدّم المسجل حسب النشاط">
 </p>
 <p>
-  <img src="docs/screenshots/charts.png" width="200" alt="رسوم التدريب والمواظبة">
-  <img src="docs/screenshots/trophies.png" width="200" alt="خزانة الجوائز">
-  <img src="docs/screenshots/playback.png" width="200" alt="تشغيل تسجيل صوتي">
+  <img src="docs/screenshots/ar/charts.png" width="200" alt="رسوم التدريب والمواظبة">
+  <img src="docs/screenshots/ar/trophies.png" width="200" alt="خزانة الجوائز">
+  <img src="docs/screenshots/ar/playback.png" width="200" alt="تشغيل تسجيل صوتي">
+  <img src="docs/screenshots/ar/settings.png" width="200" alt="الإعدادات">
 </p>
 
-*تعرض لقطات الشاشة بيانات تجريبية مُختلقة، بواجهة التطبيق الإنجليزية.*
+*تعرض لقطات الشاشة بيانات تجريبية مُختلقة.*
 
 ## المزايا
 

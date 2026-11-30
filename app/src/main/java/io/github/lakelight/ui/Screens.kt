@@ -333,7 +333,7 @@ fun GoalScreen(
                     Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(world.card)
                         .clickable { editMilestone(milestone) }.padding(horizontal = 14.dp, vertical = 10.dp)
                 ) {
-                    Text(milestone.title, color = world.ink, fontWeight = FontWeight.Bold)
+                    Text(milestone.title, color = world.ink, fontWeight = FontWeight.Bold, style = ownWords())
                     Text(res.getString(if (done) R.string.reached else R.string.tap_to_edit), color = world.ink, fontSize = 12.sp)
                     milestone.audioFile?.let { PlayButton(world.ink) { play(it) } }
                 }
@@ -378,7 +378,7 @@ fun GoalScreen(
             ) {
                 val ink = Color(0xFF33280F)
                 Text(res.getString(if (note.isHint) R.string.hint else R.string.note), color = ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text(note.text, color = ink)
+                Text(note.text, color = ink, style = ownWords())
                 note.audioFile?.let { PlayButton(ink) { play(it) } }
             }
         }

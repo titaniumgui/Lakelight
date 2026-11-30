@@ -251,7 +251,7 @@ fun LogRow(entry: LogEntry, caption: String, background: Color, ink: Color, open
     ) {
         Column(Modifier.weight(1f)) {
             Text(entry.activity, color = ink, fontWeight = FontWeight.Bold)
-            if (entry.note.isNotEmpty()) Text(entry.note, color = ink, fontSize = 13.sp)
+            if (entry.note.isNotEmpty()) Text(entry.note, color = ink, fontSize = 13.sp, style = ownWords())
             Text(caption + if (entry.audioFile != null) res.getString(R.string.has_voice) else "", color = ink, fontSize = 12.sp)
         }
         if (entry.amount > 0) {

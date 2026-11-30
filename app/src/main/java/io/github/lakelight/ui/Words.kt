@@ -2,6 +2,9 @@ package io.github.lakelight.ui
 
 import android.content.res.Resources
 import androidx.annotation.PluralsRes
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import io.github.lakelight.R
@@ -17,6 +20,13 @@ import io.github.lakelight.trophy.Trophy
  * Text that depends on a number or a value from the rules. The rules themselves stay free of
  * wording, so every sentence shown comes from the resources of the chosen language.
  */
+
+/**
+ * For words you typed or said: the direction follows the text itself, so a German or English
+ * sentence keeps its full stop at the right end on an Arabic screen.
+ */
+@Composable
+fun ownWords(): TextStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content)
 
 /** The resources in the app's current language. The screen is rebuilt when it changes. */
 @Composable

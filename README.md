@@ -17,6 +17,7 @@ Developed by **Abdelrahman Fathy** and **Hassan Khallaf**.
   <img src="docs/screenshots/charts.png" width="200" alt="Practice and streak charts">
   <img src="docs/screenshots/trophies.png" width="200" alt="The trophy cabinet">
   <img src="docs/screenshots/playback.png" width="200" alt="A voice clip playing">
+  <img src="docs/screenshots/settings.png" width="200" alt="The settings screen">
 </p>
 
 *Screenshots show made-up demo data.*
