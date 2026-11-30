@@ -22,5 +22,8 @@ class TranscriptTidierTest {
     @Test fun keepsGermanWordsThatLookLikeEnglishFillers() =
         assertEquals("Er kommt um fünf Uhr", de("ähm er kommt äh um fünf Uhr"))
 
+    @Test fun removesArabicHesitationsButKeepsRealWords() =
+        assertEquals("آه أريد أن أتعلم", TranscriptTidier.tidy(listOf("امم آه أريد", "اممم أن أتعلم"), "ar-SA"))
+
     @Test fun onlyFillersGivesNothing() = assertEquals("", en("um", "hmm.", "uh"))
 }

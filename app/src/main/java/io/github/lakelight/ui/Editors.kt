@@ -1,5 +1,7 @@
 package io.github.lakelight.ui
 
+import androidx.annotation.StringRes
+import io.github.lakelight.R
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,7 +48,12 @@ import io.github.lakelight.voice.VoiceCapture
 /** Lets a dialog shrink above the keyboard, so its buttons stay reachable. */
 private val keyboardAware = DialogProperties(decorFitsSystemWindows = false)
 
-enum class EntryKind(val label: String) { PROGRESS("Progress"), MILESTONE("Milestone"), NOTE("Note"), HINT("Hint") }
+enum class EntryKind(@StringRes val label: Int, @StringRes val voiceLabel: Int) {
+    PROGRESS(R.string.kind_progress, R.string.voice_progress),
+    MILESTONE(R.string.kind_milestone, R.string.voice_milestone),
+    NOTE(R.string.note, R.string.voice_note),
+    HINT(R.string.hint, R.string.voice_hint)
+}
 
 /** Typing: add or edit one milestone, note or hint. */
 @Composable
@@ -62,29 +69,31 @@ fun EntryDialog(
     var text by remember { mutableStateOf(initialText) }
     var kind by remember { mutableStateOf(initialKind) }
     var confirmDelete by remember { mutableStateOf(false) }
+    val res = words()
     AlertDialog(
         onDismissRequest = dismiss, modifier = Modifier.safeDrawingPadding(), properties = keyboardAware,
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (kinds.size > 1) KindChips(kinds, kind) { kind = it }
-                OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text(kind.label) }, minLines = 2)
+                OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text(res.getString(kind.label)) }, minLines = 2)
                 if (delete != null) {
                     TextButton({ if (confirmDelete) delete() else confirmDelete = true }) {
-                        Text(if (confirmDelete) "Tap again to delete" else "Delete", color = Ember)
+                        Text(res.getString(R.string.tap_again_delete).takeIf { confirmDelete } ?: res.getString(R.string.delete), color = Ember)
                     }
                 }
             }
         },
-        confirmButton = { TextButton({ save(text.trim(), kind) }, enabled = text.isNotBlank()) { Text("Save") } },
-        dismissButton = { TextButton(dismiss) { Text("Cancel") } }
+        confirmButton = { TextButton({ save(text.trim(), kind) }, enabled = text.isNotBlank()) { Text(res.getString(R.string.save)) } },
+        dismissButton = { TextButton(dismiss) { Text(res.getString(R.string.cancel)) } }
     )
 }
 
 @Composable
 private fun KindChips(kinds: List<EntryKind>, selected: EntryKind, pick: (EntryKind) -> Unit) =
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        kinds.forEach { FilterChip(it == selected, { pick(it) }, { Text(it.label) }) }
+        val res = words()
+        kinds.forEach { FilterChip(it == selected, { pick(it) }, { Text(res.getString(it.label)) }) }
     }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -103,46 +112,50 @@ fun GoalDialog(
     var world by remember { mutableStateOf(goal?.let { World.of(it.world) } ?: World.WORKSHOP) }
     var target by remember { mutableIntStateOf(goal?.weeklyTarget ?: 3) }
     var confirmDelete by remember { mutableStateOf(false) }
+    val res = words()
     AlertDialog(
         onDismissRequest = dismiss, modifier = Modifier.safeDrawingPadding(), properties = keyboardAware,
-        title = { Text(if (goal == null) "New goal" else "Edit goal") },
+        title = { Text(res.getString(if (goal == null) R.string.new_goal else R.string.edit_goal)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("What do you want to achieve?") })
-                Text("World", fontWeight = FontWeight.Bold)
+                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(res.getString(R.string.goal_question)) })
+                Text(res.getString(R.string.world), fontWeight = FontWeight.Bold)
                 world.Scene(Modifier.fillMaxWidth().height(80.dp))
-                Text("${world.label}: ${world.subject.lowercase()}", fontWeight = FontWeight.Bold)
+                Text(res.getString(R.string.world_for, res.getString(world.label), res.getString(world.subject)), fontWeight = FontWeight.Bold)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     World.entries.forEach {
                         FilterChip(it == world, {
                             world = it
                             preview(it.name, sound)
-                        }, { Text(it.label) })
+                        }, { Text(res.getString(it.label)) })
                     }
                 }
-                Text("Background sound", fontWeight = FontWeight.Bold)
-                SoundChoice(sound, usual = "Match the world") {
+                Text(res.getString(R.string.background_sound), fontWeight = FontWeight.Bold)
+                SoundChoice(sound, usual = res.getString(R.string.match_world)) {
                     sound = it
                     preview(world.name, it)
                 }
-                Text("Practice days a week", fontWeight = FontWeight.Bold)
+                Text(res.getString(R.string.practice_days_week), fontWeight = FontWeight.Bold)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     OutlinedButton({ target-- }, enabled = target > 1) { Text("−") }
                     Text("$target", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     OutlinedButton({ target++ }, enabled = target < 7) { Text("+") }
                 }
-                OutlinedTextField(reward, { reward = it }, Modifier.fillMaxWidth(), label = { Text("My reward for each milestone (optional)") })
+                OutlinedTextField(reward, { reward = it }, Modifier.fillMaxWidth(), label = { Text(res.getString(R.string.reward_label)) })
                 if (delete != null) {
                     TextButton({ if (confirmDelete) delete() else confirmDelete = true }) {
-                        Text(if (confirmDelete) "Tap again: deletes everything in this goal"else "Delete goal", color = Ember)
+                        Text(res.getString(if (confirmDelete) R.string.delete_goal_confirm else R.string.delete_goal), color = Ember)
                     }
                 }
             }
         },
-        confirmButton = { TextButton({ save(name.trim(), world, target, reward.trim(), sound) }, enabled = name.isNotBlank()) { Text("Save") } },
-        dismissButton = { TextButton(dismiss) { Text("Cancel") } }
+        confirmButton = { TextButton({ save(name.trim(), world, target, reward.trim(), sound) }, enabled = name.isNotBlank()) { Text(res.getString(R.string.save)) } },
+        dismissButton = { TextButton(dismiss) { Text(res.getString(R.string.cancel)) } }
     )
 }
+
+/** Languages a clip can be recorded in. Transcription depends on the phone. */
+val recordingLanguages = listOf("en-US" to R.string.lang_en, "de-DE" to R.string.lang_de, "ar-SA" to R.string.lang_ar)
 
 /** Speaking: record, check the transcript, then save it into a goal. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -158,6 +171,7 @@ fun VoiceSheet(
     dismiss: () -> Unit,
     save: (Long, EntryKind, String, String?) -> Unit
 ) {
+    val res = words()
     var goalId by remember { mutableLongStateOf(startGoalId) }
     var kind by remember { mutableStateOf(EntryKind.NOTE) }
     var text by remember { mutableStateOf("") }
@@ -178,10 +192,10 @@ fun VoiceSheet(
                 .padding(horizontal = 20.dp).padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Say it", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text(res.getString(R.string.say_it), fontSize = 24.sp, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("en-US" to "English", "de-DE" to "German").forEach { (tag, label) ->
-                    FilterChip(tag == language, { setLanguage(tag) }, { Text(label) }, enabled = !busy)
+                recordingLanguages.forEach { (tag, label) ->
+                    FilterChip(tag == language, { setLanguage(tag) }, { Text(res.getString(label)) }, enabled = !busy)
                 }
             }
             Button(
@@ -192,38 +206,38 @@ fun VoiceSheet(
             ) {
                 Text(
                     when {
-                        recording -> "● Recording. Tap to stop"
-                        voice.phase == VoiceCapture.Phase.FINISHING -> "Finishing…"
-                        voice.clip != null -> "Record again"
-                        else -> "Start recording"
+                        recording -> res.getString(R.string.recording_now)
+                        voice.phase == VoiceCapture.Phase.FINISHING -> res.getString(R.string.finishing)
+                        voice.clip != null -> res.getString(R.string.record_again)
+                        else -> res.getString(R.string.start_recording)
                     },
                     fontSize = 17.sp, fontWeight = FontWeight.Bold
                 )
             }
             voice.problem?.let { Text(it, color = Ember) }
             if (voice.languageMissing && !busy) {
-                OutlinedButton({ voice.downloadLanguage(language) }) { Text("Download this language") }
+                OutlinedButton({ voice.downloadLanguage(language) }) { Text(res.getString(R.string.download_language)) }
             }
             OutlinedTextField(
                 text, { text = it }, Modifier.fillMaxWidth(),
-                label = { Text("Transcript, or just type") }, minLines = 3, readOnly = busy
+                label = { Text(res.getString(R.string.transcript_label)) }, minLines = 3, readOnly = busy
             )
-            voice.clip?.let { file -> TextButton({ play(file.name) }) { Text("▶ Play voice clip") } }
+            voice.clip?.let { file -> TextButton({ play(file.name) }) { Text(res.getString(R.string.play_clip)) } }
             ClipPlayer.now?.let { PlayBar(it) }
             KindChips(EntryKind.entries, kind) { kind = it }
-            Text("Save into", fontWeight = FontWeight.Bold)
+            Text(res.getString(R.string.save_into), fontWeight = FontWeight.Bold)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 goals.forEach { FilterChip(it.id == goalId, { goalId = it.id }, { Text(it.name) }) }
             }
             Button(
                 onClick = {
                     // A clip with no words is still worth keeping.
-                    val words = text.trim().ifEmpty { "Voice ${kind.label.lowercase()}" }
+                    val words = text.trim().ifEmpty { res.getString(kind.voiceLabel) }
                     save(goalId, kind, words, voice.keepClip())
                 },
                 enabled = !busy && (text.isNotBlank() || voice.clip != null),
                 modifier = Modifier.fillMaxWidth().height(52.dp)
-            ) { Text("Save") }
+            ) { Text(res.getString(R.string.save)) }
         }
     }
 }

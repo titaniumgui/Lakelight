@@ -1,5 +1,15 @@
 package io.github.lakelight
 
+import android.content.Intent
+import android.content.ActivityNotFoundException
+import android.os.LocaleList
+import android.app.LocaleManager
+import io.github.lakelight.ui.words
+import io.github.lakelight.ui.backupProblem
+import io.github.lakelight.ui.WelcomeScreen
+import io.github.lakelight.ui.SettingsScreen
+import io.github.lakelight.ui.AboutScreen
+import io.github.lakelight.R
 import android.Manifest
 import android.content.pm.PackageManager
 import android.media.AudioManager
@@ -121,7 +131,7 @@ class MainActivity : ComponentActivity() {
         // The volume keys should change these sounds even while they are silent.
         volumeControlStream = AudioManager.STREAM_MUSIC
         setContent {
-            MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF4A3A8C))) { App() }
+            MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xFF4A3A8C))) { Root() }
         }
     }
 
@@ -146,12 +156,53 @@ class MainActivity : ComponentActivity() {
     private fun play(name: String, title: String) {
         sound.hush()
         if (!ClipPlayer.play(this, store.clip(name), title)) {
-            Toast.makeText(this, "That voice clip could not be played.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.clip_failed), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** The language the screens are showing in: "ar" or "en". */
+    private val appLanguage: String
+        get() = if (resources.configuration.locales[0].language == "ar") "ar" else "en"
+
+    /** Android remembers the choice and rebuilds the screen in the new language. */
+    private fun setAppLanguage(tag: String) {
+        getSystemService(LocaleManager::class.java).applicationLocales = LocaleList.forLanguageTags(tag)
+    }
+
+    private fun openLink(address: String) {
+        // The browser fetches the page; this app has no internet access itself.
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(address)))
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, getString(R.string.no_browser), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** The welcome screen on first launch, the app afterwards. */
+    @Composable
+    private fun Root() {
+        val preferences = remember { getSharedPreferences("settings", MODE_PRIVATE) }
+        var welcomed by remember { mutableStateOf(preferences.getBoolean("welcomed", false)) }
+        if (welcomed) {
+            App()
+        } else {
+            WelcomeScreen(appLanguage, ::setAppLanguage) {
+                val edit = preferences.edit().putBoolean("welcomed", true)
+                // Recordings start in the language just chosen, unless one was already picked.
+                if (!preferences.contains("language") && appLanguage == "ar") edit.putString("language", "ar-SA")
+                // Choosing is remembered even if the phone's own language later changes.
+                setAppLanguage(appLanguage)
+                edit.apply()
+                welcomed = true
+            }
         }
     }
 
     @Composable
     private fun App() {
+        val res = words()
+        var showSettings by rememberSaveable { mutableStateOf(false) }
+        var showAbout by rememberSaveable { mutableStateOf(false) }
         val goals by store.goals.collectAsState(initial = emptyList())
         val milestones by store.milestones.collectAsState(initial = emptyList())
         val notes by store.notes.collectAsState(initial = emptyList())
@@ -188,7 +239,7 @@ class MainActivity : ComponentActivity() {
 
         val askForMicrophone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) voice.start(language)
-            else Toast.makeText(this, "Recording needs the microphone. You can still type.", Toast.LENGTH_LONG).show()
+            else Toast.makeText(this, getString(R.string.mic_needed), Toast.LENGTH_LONG).show()
         }
         val record = {
             ClipPlayer.stop()
@@ -214,7 +265,7 @@ class MainActivity : ComponentActivity() {
         }
         var hasFingerprint by remember { mutableStateOf(vault.hasPassword) }
         fun fingerprintNotSaved() {
-            Toast.makeText(this, "Fingerprint unlock was not set up.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.fingerprint_not_set), Toast.LENGTH_SHORT).show()
         }
         fun settings() = Settings(language, sound.musicVolume, sound.effectsVolume, sound.homeSound, bigPicture, bigDay)
         /** Runs one backup step, turning any failure into a message. */
@@ -225,12 +276,12 @@ class MainActivity : ComponentActivity() {
                 try {
                     task()
                 } catch (e: BadBackup) {
-                    backupStatus = e.message
+                    backupStatus = res.backupProblem(e.reason)
                 } catch (e: Exception) {
                     // Storage, permission and database failures all end up here.
                     if (e is CancellationException) throw e
                     Log.w("Lakelight", "Backup failed", e)
-                    backupStatus = "That did not work. Nothing on this phone was changed."
+                    backupStatus = res.getString(R.string.backup_failed)
                 } finally {
                     busy = false
                 }
@@ -240,14 +291,14 @@ class MainActivity : ComponentActivity() {
             val password = exportPassword
             exportPassword = null
             if (uri != null && password == null) {
-                backupStatus = "The password was lost. Please export again."
+                backupStatus = res.getString(R.string.password_lost)
             } else if (uri != null && password != null) backupTask {
                 val data = try {
                     backups.export(uri, settings(), password)
                 } finally {
                     password.fill(' ')
                 }
-                backupStatus = "Exported ${data.goals.size} ${if (data.goals.size == 1) "goal" else "goals"}."
+                backupStatus = res.getString(R.string.exported, data.goals.size.toString())
             }
         }
         val importFrom = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -268,7 +319,7 @@ class MainActivity : ComponentActivity() {
             null
         } else if (trying != null) {
             trying?.let { Ambience.forGoal(it.first, it.second) }
-        } else if (goal == null || showTrophies || showStats) {
+        } else if (goal == null || showTrophies || showStats || showSettings) {
             Ambience.forGoal(Ambience.HOME.name, homeSound)
         } else {
             Ambience.forGoal(World.of(goal.world).name, goal.sound)
@@ -280,12 +331,15 @@ class MainActivity : ComponentActivity() {
         // Light status bar icons over the dark home screen, dark ones over a world.
         SideEffect {
             val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-            window.insetsController?.setSystemBarsAppearance(if (goal == null || showTrophies || showStats) 0 else light, light)
+            window.insetsController?.setSystemBarsAppearance(if (goal == null || showTrophies || showStats || showSettings) 0 else light, light)
         }
         BackHandler(enabled = goal != null) { openId = 0L }
         BackHandler(enabled = showTrophies) { showTrophies = false }
         // Declared last, so Back leaves the stats before leaving the goal underneath.
         BackHandler(enabled = showStats) { showStats = false }
+        BackHandler(enabled = showSettings) { showSettings = false }
+        // Declared after Settings, so Back leaves About first.
+        BackHandler(enabled = showAbout) { showAbout = false }
         fun newEntry(goalId: Long, note: String = "", clip: String? = null): Overlay.Log {
             val latest = logs.lastOrNull { it.goalId == goalId }
             val spoken = SpokenAmount.find(note)
@@ -300,18 +354,18 @@ class MainActivity : ComponentActivity() {
         }
 
         Scaffold(
-            containerColor = goal?.takeUnless { showTrophies || showStats }?.let { World.of(it.world).background } ?: Night,
+            containerColor = goal?.takeUnless { showTrophies || showStats || showSettings }?.let { World.of(it.world).background } ?: Night,
             floatingActionButtonPosition = FabPosition.Center,
             bottomBar = {
                 ClipPlayer.now?.let { PlayBar(it, Modifier.navigationBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp)) }
             },
             floatingActionButton = {
-                if (goals.isNotEmpty() && !showTrophies && !showStats) {
+                if (goals.isNotEmpty() && !showTrophies && !showStats && !showSettings) {
                     ExtendedFloatingActionButton(
                         onClick = { overlay = Overlay.Voice },
                         containerColor = Ember,
                         contentColor = Cream
-                    ) { Text("● Say it", fontWeight = FontWeight.Bold) }
+                    ) { Text(res.getString(R.string.say_it_button), fontWeight = FontWeight.Bold) }
                 }
             }
         ) { inner ->
@@ -320,7 +374,28 @@ class MainActivity : ComponentActivity() {
                 top = inner.calculateTopPadding(),
                 bottom = inner.calculateBottomPadding() + androidx.compose.ui.unit.Dp(88f)
             )
-            if (showStats) {
+            if (showAbout) {
+                AboutScreen(padding, { showAbout = false }, packageManager.getPackageInfo(packageName, 0).versionName.orEmpty(), ::openLink)
+            } else if (showSettings) {
+                SettingsScreen(
+                    padding,
+                    back = { showSettings = false },
+                    appLanguage = appLanguage,
+                    setAppLanguage = ::setAppLanguage,
+                    recordingLanguage = language,
+                    setRecordingLanguage = {
+                        language = it
+                        preferences.edit().putString("language", it).apply()
+                    },
+                    openSound = { overlay = Overlay.Sound },
+                    openBackup = {
+                        backupStatus = null
+                        overlay = Overlay.Backup
+                    },
+                    openBigPicture = { overlay = Overlay.BigPicture },
+                    openAbout = { showAbout = true }
+                )
+            } else if (showStats) {
                 StatsScreen(goal, goals, logs, padding, back = { showStats = false }, records = records) {
                     overlay = Overlay.Log(it, isNew = false)
                 }
@@ -336,11 +411,7 @@ class MainActivity : ComponentActivity() {
                     newGoal = { overlay = Overlay.GoalEditor(null) },
                     trophiesEarned = earned.size,
                     openTrophies = { showTrophies = true },
-                    openSound = { overlay = Overlay.Sound },
-                    openBackup = {
-                        backupStatus = null
-                        overlay = Overlay.Backup
-                    },
+                    openSettings = { showSettings = true },
                     logs = logs,
                     logProgress = { overlay = newEntry(it.id) },
                     openStats = { showStats = true },
@@ -371,7 +442,7 @@ class MainActivity : ComponentActivity() {
                     editGoal = { overlay = Overlay.GoalEditor(goal) },
                     togglePractice = toggle@{ day, on ->
                         if (!on && logs.any { it.goalId == goal.id && it.epochDay == day }) {
-                            Toast.makeText(this@MainActivity, "That day has a log entry. Delete the entry to clear it.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this@MainActivity, getString(R.string.day_has_log), Toast.LENGTH_LONG).show()
                             // A hand-made mark for the same day goes, so deleting the entry later really clears it.
                             store.setPractised(goal.id, day, false)
                             return@toggle
@@ -434,7 +505,7 @@ class MainActivity : ComponentActivity() {
             )
 
             is Overlay.MilestoneEditor -> EntryDialog(
-                title = if (open.milestone == null) "New milestone" else "Edit milestone",
+                title = res.getString(if (open.milestone == null) R.string.new_milestone else R.string.edit_milestone),
                 initialText = open.milestone?.title.orEmpty(),
                 initialKind = EntryKind.MILESTONE,
                 kinds = listOf(EntryKind.MILESTONE),
@@ -449,7 +520,7 @@ class MainActivity : ComponentActivity() {
             )
 
             is Overlay.NoteEditor -> EntryDialog(
-                title = if (open.note == null) "New note or hint" else "Edit",
+                title = res.getString(if (open.note == null) R.string.new_note else R.string.edit),
                 initialText = open.note?.text.orEmpty(),
                 initialKind = if (open.note?.isHint == true) EntryKind.HINT else EntryKind.NOTE,
                 kinds = listOf(EntryKind.NOTE, EntryKind.HINT),
@@ -552,7 +623,7 @@ class MainActivity : ComponentActivity() {
                             {
                                 vault.forget()
                                 hasFingerprint = false
-                                backupStatus = "Fingerprint unlock removed."
+                                backupStatus = res.getString(R.string.fingerprint_removed)
                             }
                         } else null,
                         dismiss = close
@@ -570,7 +641,7 @@ class MainActivity : ComponentActivity() {
                                     keepBigPicture(incoming.bigPicture, incoming.bigDay)
                                 }
                                 pendingImport = null
-                                backupStatus = if (added == 0) "Nothing was missing." else "Merged. $added ${if (added == 1) "item" else "items"} added."
+                                backupStatus = if (added == 0) res.getString(R.string.nothing_missing) else res.getString(R.string.merged, added.toString())
                             }
                         },
                         replace = {
@@ -586,7 +657,7 @@ class MainActivity : ComponentActivity() {
                                 keepBigPicture(restored.bigPicture, restored.bigDay)
                                 openId = 0L
                                 pendingImport = null
-                                backupStatus = "Restored from the backup."
+                                backupStatus = res.getString(R.string.restored)
                             }
                         },
                         cancel = {
@@ -598,8 +669,8 @@ class MainActivity : ComponentActivity() {
             }
 
             is Overlay.Future -> FutureDialog(
-                title = "Future goal",
-                label = "Where should these milestones take you?",
+                title = res.getString(R.string.future_goal),
+                label = res.getString(R.string.future_label),
                 initialText = open.goal.future,
                 initialDay = open.goal.futureDay,
                 dismiss = close,
@@ -611,8 +682,8 @@ class MainActivity : ComponentActivity() {
             )
 
             Overlay.BigPicture -> FutureDialog(
-                title = "My big picture",
-                label = "What do all your goals add up to?",
+                title = res.getString(R.string.big_picture),
+                label = res.getString(R.string.big_label),
                 initialText = bigPicture,
                 initialDay = bigDay,
                 dismiss = close,
@@ -674,7 +745,7 @@ class MainActivity : ComponentActivity() {
                         preferences.edit().putString("language", it).apply()
                     },
                     record = record,
-                    play = { play(it, "New recording") },
+                    play = { play(it, res.getString(R.string.new_recording)) },
                     dismiss = done,
                     save = { goalId, kind, text, clip ->
                         if (kind == EntryKind.PROGRESS) {
@@ -682,7 +753,7 @@ class MainActivity : ComponentActivity() {
                             ClipPlayer.stop()
                             openId = goalId
                             voice.discard()
-                            overlay = newEntry(goalId, if (clip != null && text.startsWith("Voice ")) "" else text, clip)
+                            overlay = newEntry(goalId, if (clip != null && text == res.getString(R.string.voice_progress)) "" else text, clip)
                             return@VoiceSheet
                         }
                         if (kind == EntryKind.MILESTONE) {

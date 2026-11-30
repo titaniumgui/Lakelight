@@ -8,8 +8,13 @@ data class Outlook(
     val total: Int,
     /** Weeks still needed at the recent pace, or null when there is nothing to go on. */
     val weeksLeft: Int?,
-    val message: String
+    val status: Status,
+    /** How many weeks back the pace was judged over. */
+    val windowWeeks: Int
 ) {
+    /** What can be said about it. The wording is chosen by the screen, per language. */
+    enum class Status { NO_MILESTONES, ALL_DONE, OVERDUE, TOO_NEW, NO_RECENT, PACE, ON_TRACK, LATE }
+
     val share: Float get() = if (total == 0) 0f else reached.toFloat() / total
 }
 
@@ -31,20 +36,15 @@ fun outlook(reachedDays: List<Long>, total: Int, startDay: Long, targetDay: Long
     val weeks = if (left > 0 && age >= MIN_WEEKS && recent > 0) (left * window + recent - 1) / recent else null
     val overdue = targetDay != null && targetDay < now && left > 0
 
-    val message = when {
-        total == 0 -> "Add milestones to build the road to it."
-        left == 0 -> "Every milestone is reached. Add the next one, or enjoy it."
-        overdue -> "The target date has passed. Pick a new one when you are ready."
-        age < MIN_WEEKS -> "An estimate appears once the goal is two weeks old."
-        weeks == null -> "No milestone in the last $window weeks, so there is no estimate."
-        else -> {
-            val pace = "At the pace of the last $window weeks, about $weeks ${if (weeks == 1) "week" else "weeks"} to go."
-            when {
-                targetDay == null -> pace
-                now + weeks * 7L <= targetDay -> "$pace You are on track."
-                else -> "$pace That is later than your target."
-            }
-        }
+    val status = when {
+        total == 0 -> Outlook.Status.NO_MILESTONES
+        left == 0 -> Outlook.Status.ALL_DONE
+        overdue -> Outlook.Status.OVERDUE
+        age < MIN_WEEKS -> Outlook.Status.TOO_NEW
+        weeks == null -> Outlook.Status.NO_RECENT
+        targetDay == null -> Outlook.Status.PACE
+        now + weeks * 7L <= targetDay -> Outlook.Status.ON_TRACK
+        else -> Outlook.Status.LATE
     }
-    return Outlook(reached, total, weeks, message)
+    return Outlook(reached, total, weeks, status, window)
 }

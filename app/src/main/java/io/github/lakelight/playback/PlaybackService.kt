@@ -53,7 +53,7 @@ class PlaybackService : Service() {
     override fun onCreate() {
         super.onCreate()
         getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "Voice clip playback", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CHANNEL, getString(R.string.playback_channel), NotificationManager.IMPORTANCE_LOW)
         )
         session = MediaSession(this, "Lakelight clips").apply {
             setCallback(object : MediaSession.Callback() {
@@ -104,7 +104,7 @@ class PlaybackService : Service() {
         session.setMetadata(
             MediaMetadata.Builder()
                 .putString(MediaMetadata.METADATA_KEY_TITLE, now.title)
-                .putString(MediaMetadata.METADATA_KEY_ARTIST, "Voice clip")
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, getString(R.string.voice_clip))
                 .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, artwork)
                 .putLong(MediaMetadata.METADATA_KEY_DURATION, now.durationMs.toLong())
                 .build()
@@ -115,7 +115,7 @@ class PlaybackService : Service() {
                     PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
                         PlaybackState.ACTION_STOP or PlaybackState.ACTION_SEEK_TO
                 )
-                .addCustomAction(PlaybackState.CustomAction.Builder(STOP, "Stop", R.drawable.ic_stop).build())
+                .addCustomAction(PlaybackState.CustomAction.Builder(STOP, getString(R.string.stop), R.drawable.ic_stop).build())
                 .setState(
                     if (now.playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED,
                     ClipPlayer.positionMs.toLong(),
@@ -145,12 +145,12 @@ class PlaybackService : Service() {
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_play)
             .setContentTitle(now?.title ?: "Lakelight")
-            .setContentText("Voice clip")
+            .setContentText(getString(R.string.voice_clip))
             .setContentIntent(openApp())
             .setOnlyAlertOnce(true)
             .setOngoing(playing)
-            .addAction(action(TOGGLE, if (playing) R.drawable.ic_pause else R.drawable.ic_play, if (playing) "Pause" else "Play"))
-            .addAction(action(STOP, R.drawable.ic_stop, "Stop"))
+            .addAction(action(TOGGLE, if (playing) R.drawable.ic_pause else R.drawable.ic_play, getString(if (playing) R.string.pause else R.string.play)))
+            .addAction(action(STOP, R.drawable.ic_stop, getString(R.string.stop)))
             .setStyle(Notification.MediaStyle().setMediaSession(session.sessionToken).setShowActionsInCompactView(0, 1))
             .build()
     }

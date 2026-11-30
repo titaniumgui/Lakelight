@@ -1,5 +1,6 @@
 package io.github.lakelight.ui
 
+import io.github.lakelight.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,21 +45,22 @@ fun BackupDialog(
     forgetFingerprint: (() -> Unit)?,
     dismiss: () -> Unit
 ) {
+    val res = words()
     AlertDialog(
         onDismissRequest = dismiss,
-        title = { Text("Backup") },
+        title = { Text(res.getString(R.string.backup)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("One file with your goals, milestones, notes, practice days, voice clips and settings.")
-                Text("The file is encrypted with a password you choose.")
-                Button(export, Modifier.fillMaxWidth().height(50.dp), enabled = !busy) { Text("Export backup") }
-                OutlinedButton(import, Modifier.fillMaxWidth().height(50.dp), enabled = !busy) { Text("Import backup") }
-                forgetFingerprint?.let { forget -> TextButton(forget) { Text("Forget fingerprint unlock") } }
-                if (busy) Text("Working…")
+                Text(res.getString(R.string.backup_what))
+                Text(res.getString(R.string.backup_encrypted))
+                Button(export, Modifier.fillMaxWidth().height(50.dp), enabled = !busy) { Text(res.getString(R.string.export_backup)) }
+                OutlinedButton(import, Modifier.fillMaxWidth().height(50.dp), enabled = !busy) { Text(res.getString(R.string.import_backup)) }
+                forgetFingerprint?.let { forget -> TextButton(forget) { Text(res.getString(R.string.forget_fingerprint)) } }
+                if (busy) Text(res.getString(R.string.working))
                 status?.let { Text(it, fontWeight = FontWeight.Bold) }
             }
         },
-        confirmButton = { TextButton(dismiss) { Text("Close") } }
+        confirmButton = { TextButton(dismiss) { Text(res.getString(R.string.close)) } }
     )
 }
 
@@ -76,6 +78,7 @@ fun PasswordDialog(
     cancel: () -> Unit
 ) {
     var rememberIt by remember { mutableStateOf(false) }
+    val res = words()
     // Deliberately not saveable: the password is never written anywhere.
     var password by remember { mutableStateOf("") }
     var again by remember { mutableStateOf("") }
@@ -90,74 +93,76 @@ fun PasswordDialog(
         onDismissRequest = cancel,
         modifier = Modifier.safeDrawingPadding(),
         properties = DialogProperties(decorFitsSystemWindows = false),
-        title = { Text(if (creating) "Protect this backup" else "Enter the backup password") },
+        title = { Text(res.getString(if (creating) R.string.protect_backup else R.string.enter_password)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 useFingerprint?.let {
-                    Button(it, Modifier.fillMaxWidth().height(50.dp), enabled = !busy) { Text("Use fingerprint") }
-                    Text(if (creating) "Or choose a different password:" else "Or type the password:")
+                    Button(it, Modifier.fillMaxWidth().height(50.dp), enabled = !busy) { Text(res.getString(R.string.use_fingerprint)) }
+                    Text(res.getString(if (creating) R.string.or_different else R.string.or_type))
                 }
                 if (creating) {
-                    Text("There is no way to recover a forgotten password.", color = Ember)
+                    Text(res.getString(R.string.no_recovery), color = Ember)
                 }
                 OutlinedTextField(
                     password, { password = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text(if (creating) "Password (at least ${BackupCrypto.MIN_PASSWORD})" else "Password") },
+                    label = { Text(if (creating) res.getString(R.string.password_min, BackupCrypto.MIN_PASSWORD.toString()) else res.getString(R.string.password)) },
                     visualTransformation = hidden, keyboardOptions = keyboard
                 )
                 if (creating) {
                     OutlinedTextField(
                         again, { again = it }, Modifier.fillMaxWidth(), singleLine = true,
-                        label = { Text("Repeat password") },
+                        label = { Text(res.getString(R.string.repeat_password)) },
                         visualTransformation = hidden, keyboardOptions = keyboard,
                         isError = again.isNotEmpty() && again != password
                     )
                 }
-                TextButton({ show = !show }) { Text(if (show) "Hide password" else "Show password") }
+                TextButton({ show = !show }) { Text(res.getString(if (show) R.string.hide_password else R.string.show_password)) }
                 if (canRemember) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(rememberIt, { rememberIt = it })
-                        Text("Unlock with fingerprint next time")
+                        Text(res.getString(R.string.remember_fingerprint))
                     }
-                    Text("Keep the password somewhere too: a new phone will need it.", fontSize = 13.sp)
+                    Text(res.getString(R.string.keep_password), fontSize = 13.sp)
                 }
-                if (busy) Text("Working…")
+                if (busy) Text(res.getString(R.string.working))
                 error?.let { Text(it, color = Ember, fontWeight = FontWeight.Bold) }
             }
         },
         confirmButton = {
-            TextButton({ confirm(password.toCharArray(), rememberIt) }, enabled = ready) { Text(if (creating) "Continue" else "Open") }
+            TextButton({ confirm(password.toCharArray(), rememberIt) }, enabled = ready) { Text(res.getString(if (creating) R.string.continue_ else R.string.open)) }
         },
-        dismissButton = { TextButton(cancel) { Text("Cancel") } }
+        dismissButton = { TextButton(cancel) { Text(res.getString(R.string.cancel)) } }
     )
 }
 
-private fun count(number: Int, word: String) = "$number $word${if (number == 1) "" else "s"}"
 
 /** Shows what is in the chosen file before anything changes. */
 @Composable
 fun ImportDialog(data: BackupData, busy: Boolean, merge: () -> Unit, replace: () -> Unit, cancel: () -> Unit) {
+    val res = words()
     var confirmReplace by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = cancel,
-        title = { Text("Import backup") },
+        title = { Text(res.getString(R.string.import_backup)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Made ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(data.createdAt))}")
+                Text(res.getString(R.string.made_on, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(data.createdAt))))
                 Text(
-                    "${count(data.goals.size, "goal")}, ${count(data.milestones.size, "milestone")}, " +
-                        "${count(data.notes.size, "note")}, ${count(data.clipNames.size, "voice clip")}",
+                    res.getString(
+                        R.string.backup_summary, data.goals.size.toString(), data.milestones.size.toString(),
+                        data.notes.size.toString(), data.clipNames.size.toString()
+                    ),
                     fontWeight = FontWeight.Bold
                 )
-                Text("Merge adds what this phone is missing and changes nothing already here.")
-                Button(merge, Modifier.fillMaxWidth().height(50.dp), enabled = !busy) { Text("Merge") }
-                Text("Replace deletes everything on this phone and puts the backup in its place.")
+                Text(res.getString(R.string.merge_explain))
+                Button(merge, Modifier.fillMaxWidth().height(50.dp), enabled = !busy) { Text(res.getString(R.string.merge)) }
+                Text(res.getString(R.string.replace_explain))
                 OutlinedButton(
                     { if (confirmReplace) replace() else confirmReplace = true },
                     Modifier.fillMaxWidth(), enabled = !busy
-                ) { Text(if (confirmReplace) "Tap again to delete and replace" else "Replace", color = Ember) }
+                ) { Text(res.getString(if (confirmReplace) R.string.replace_confirm else R.string.replace), color = Ember) }
             }
         },
-        confirmButton = { TextButton(cancel, enabled = !busy) { Text("Cancel") } }
+        confirmButton = { TextButton(cancel, enabled = !busy) { Text(res.getString(R.string.cancel)) } }
     )
 }

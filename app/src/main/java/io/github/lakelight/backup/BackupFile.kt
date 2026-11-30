@@ -35,7 +35,9 @@ data class BackupData(
 }
 
 /** A message that is safe to show to the person importing. */
-class BadBackup(message: String) : IOException(message)
+class BadBackup(val reason: Reason) : IOException(reason.name) {
+    enum class Reason { WRONG_PASSWORD, TOO_LARGE, FILE_TOO_LARGE, NOT_A_BACKUP, NEWER_VERSION, DAMAGED }
+}
 
 class NeedsPassword : IOException("This backup is encrypted.")
 
@@ -99,13 +101,13 @@ object BackupFile {
                     File(staging, name).outputStream().use { total += copyUpTo(zip, it, MAX_CLIP_BYTES) }
                     clips.add(name)
                 }
-                if (total > MAX_TOTAL_BYTES) throw BadBackup("This backup is too large.")
+                if (total > MAX_TOTAL_BYTES) throw BadBackup(BadBackup.Reason.TOO_LARGE)
             }
         }
         // The zip reader stops before the end of the file.
         val rest = ByteArray(8 * 1024)
         while (input.read(rest) >= 0) Unit
-        val data = decode(json ?: throw BadBackup("This is not a Lakelight backup."))
+        val data = decode(json ?: throw BadBackup(BadBackup.Reason.NOT_A_BACKUP))
         return data.copy(
             milestones = data.milestones.map { it.copy(audioFile = it.audioFile?.takeIf(clips::contains)) },
             notes = data.notes.map { it.copy(audioFile = it.audioFile?.takeIf(clips::contains)) },
@@ -120,7 +122,7 @@ object BackupFile {
             val count = input.read(buffer)
             if (count < 0) return total
             total += count
-            if (total > limit) throw BadBackup("This backup holds a file that is too large.")
+            if (total > limit) throw BadBackup(BadBackup.Reason.FILE_TOO_LARGE)
             output.write(buffer, 0, count)
         }
     }
@@ -173,8 +175,8 @@ object BackupFile {
 
     private fun decode(text: String): BackupData = try {
         val root = JSONObject(text)
-        if (root.optString("app") != "lakelight") throw BadBackup("This is not a Lakelight backup.")
-        if (root.getInt("format") > FORMAT) throw BadBackup("This backup was made by a newer Lakelight. Update the app first.")
+        if (root.optString("app") != "lakelight") throw BadBackup(BadBackup.Reason.NOT_A_BACKUP)
+        if (root.getInt("format") > FORMAT) throw BadBackup(BadBackup.Reason.NEWER_VERSION)
         val goals = root.list("goals") {
             Goal(
                 it.getLong("id"), it.getString("name"), it.getString("world"),
@@ -212,7 +214,7 @@ object BackupFile {
                 TargetChange(it.getLong("goalId"), it.getLong("fromMonday"), it.getInt("days").coerceIn(1, 7))
             },
             settings = Settings(
-                if (settings.getString("language") == "de-DE") "de-DE" else "en-US",
+                settings.getString("language").takeIf { it in listOf("en-US", "de-DE", "ar-SA") } ?: "en-US",
                 settings.getInt("musicVolume").coerceIn(0, 100),
                 settings.getInt("effectsVolume").coerceIn(0, 100),
                 settings.optString("homeSound"),
@@ -224,9 +226,9 @@ object BackupFile {
         val ids = goals.map { it.id }.toSet()
         val owners = data.milestones.map { it.goalId } + data.notes.map { it.goalId } +
             data.practiceDays.map { it.goalId } + data.targetChanges.map { it.goalId } + data.logs.map { it.goalId }
-        if (ids.size != goals.size || !ids.containsAll(owners)) throw BadBackup("This backup is damaged.")
+        if (ids.size != goals.size || !ids.containsAll(owners)) throw BadBackup(BadBackup.Reason.DAMAGED)
         data
     } catch (e: JSONException) {
-        throw BadBackup("This backup is damaged.")
+        throw BadBackup(BadBackup.Reason.DAMAGED)
     }
 }

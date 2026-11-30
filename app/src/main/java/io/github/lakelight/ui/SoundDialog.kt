@@ -1,5 +1,6 @@
 package io.github.lakelight.ui
 
+import io.github.lakelight.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -39,25 +40,26 @@ fun SoundDialog(
         effects = newEffects
         change(newMusic, newEffects)
     }
+    val res = words()
     AlertDialog(
         onDismissRequest = dismiss,
-        title = { Text("Sound") },
+        title = { Text(res.getString(R.string.sound)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Background: ${if (music == 0) "off" else "$music%"}", fontWeight = FontWeight.Bold)
+                Text(res.getString(R.string.background_level, if (music == 0) res.getString(R.string.off) else "$music%"), fontWeight = FontWeight.Bold)
                 Slider(music / 100f, { apply((it * 100).roundToInt(), effects) })
-                Text("Effects: ${if (effects == 0) "off" else "$effects%"}", fontWeight = FontWeight.Bold)
+                Text(res.getString(R.string.effects_level, if (effects == 0) res.getString(R.string.off) else "$effects%"), fontWeight = FontWeight.Bold)
                 Slider(effects / 100f, { apply(music, (it * 100).roundToInt()) }, onValueChangeFinished = tryEffect)
-                Text("The background stays quiet while other apps are playing audio and while you record.")
-                Text("Home screen sound", fontWeight = FontWeight.Bold)
-                SoundChoice(home, usual = Ambience.HOME.label + " (usual)", withHome = false) {
+                Text(res.getString(R.string.sound_quiet_note))
+                Text(res.getString(R.string.home_sound), fontWeight = FontWeight.Bold)
+                SoundChoice(home, usual = res.getString(R.string.sound_usual, res.soundName(Ambience.HOME)), withHome = false) {
                     home = it
                     chooseHomeSound(it)
                 }
-                Text("Each goal has its own sound under Edit goal.")
+                Text(res.getString(R.string.goal_sound_note))
             }
         },
-        confirmButton = { TextButton(dismiss) { Text("Done") } },
-        dismissButton = { TextButton({ apply(0, 0) }) { Text("Mute all") } }
+        confirmButton = { TextButton(dismiss) { Text(res.getString(R.string.done)) } },
+        dismissButton = { TextButton({ apply(0, 0) }) { Text(res.getString(R.string.mute_all)) } }
     )
 }

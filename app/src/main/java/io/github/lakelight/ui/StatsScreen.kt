@@ -1,5 +1,7 @@
 package io.github.lakelight.ui
 
+import android.content.res.Resources
+import io.github.lakelight.R
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -50,7 +52,6 @@ import io.github.lakelight.data.LogEntry
 import io.github.lakelight.log.ENTRIES
 import io.github.lakelight.log.OTHER
 import io.github.lakelight.log.Period
-import io.github.lakelight.log.amountText
 import io.github.lakelight.log.bars
 import io.github.lakelight.log.range
 import io.github.lakelight.log.slices
@@ -65,10 +66,10 @@ private val Ink = Color(0xFF2A2140)
 private val Plum = Color(0xFF4A3A8C)
 
 
-private fun rangeLabel(period: Period, offset: Int, from: LocalDate, to: LocalDate): String {
+private fun Resources.rangeLabel(period: Period, offset: Int, from: LocalDate, to: LocalDate): String {
     fun format(date: LocalDate, pattern: String) = date.format(DateTimeFormatter.ofPattern(pattern))
     return when (period) {
-        Period.WEEK -> if (offset == 0) "This week" else "${format(from, "d MMM")} to ${format(to, "d MMM yyyy")}"
+        Period.WEEK -> if (offset == 0) getString(R.string.this_week) else getString(R.string.date_range, format(from, "d MMM"), format(to, "d MMM yyyy"))
         Period.MONTH -> format(from, "MMMM yyyy")
         Period.YEAR -> format(from, "yyyy")
     }
@@ -87,6 +88,7 @@ fun StatsScreen(
 ) {
     // Which half is showing: the logged entries, or practice, streaks and milestones.
     var tab by rememberSaveable { mutableStateOf("log") }
+    val res = words()
     var periodName by rememberSaveable { mutableStateOf(Period.WEEK.name) }
     var offset by rememberSaveable { mutableIntStateOf(0) }
     var chosenUnit by rememberSaveable { mutableStateOf("") }
@@ -111,53 +113,53 @@ fun StatsScreen(
         item {
             Column(Modifier.padding(horizontal = 20.dp).padding(top = 12.dp)) {
                 TextButton(back, colors = ButtonDefaults.textButtonColors(contentColor = Glow)) {
-                    Text("Back", fontWeight = FontWeight.Bold)
+                    Text(res.getString(R.string.back), fontWeight = FontWeight.Bold)
                 }
-                Text(goal?.name ?: "All goals", color = Cream, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-                DarkChips(listOf("log" to "Logged", "progress" to "Streaks and milestones"), tab) { tab = it }
+                Text(goal?.name ?: res.getString(R.string.all_goals), color = Cream, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                DarkChips(listOf("log" to res.getString(R.string.tab_logged), "progress" to res.getString(R.string.tab_streaks)), tab) { tab = it }
             }
         }
         if (tab == "progress") {
             val today = LocalDate.now()
-            if (goal != null) goalCharts(goal, records, today) else allCharts(records, today)
+            if (goal != null) goalCharts(res, goal, records, today) else allCharts(res, records, today)
             item { Spacer(Modifier.height(16.dp)) }
             return@LazyColumn
         }
         item {
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                DarkChips(Period.entries.map { it.name to it.label }, periodName) {
+                DarkChips(Period.entries.map { it.name to res.periodName(it) }, periodName) {
                     periodName = it
                     offset = 0
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val colors = ButtonDefaults.textButtonColors(contentColor = Glow, disabledContentColor = Color(0xFF6A5DA8))
-                    TextButton({ offset-- }, colors = colors) { Text("‹ Earlier", fontWeight = FontWeight.Bold) }
+                    TextButton({ offset-- }, colors = colors) { Text(res.getString(R.string.earlier), fontWeight = FontWeight.Bold) }
                     Text(
-                        rangeLabel(period, offset, span.first, span.second),
+                        res.rangeLabel(period, offset, span.first, span.second),
                         Modifier.weight(1f), color = Cream, fontWeight = FontWeight.Bold,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
-                    TextButton({ offset++ }, enabled = offset < 0, colors = colors) { Text("Later ›", fontWeight = FontWeight.Bold) }
+                    TextButton({ offset++ }, enabled = offset < 0, colors = colors) { Text(res.getString(R.string.later), fontWeight = FontWeight.Bold) }
                 }
-                if (units.size > 1) DarkChips(units.map { it to it }, unit) { chosenUnit = it }
+                if (units.size > 1) DarkChips(units.map { it to res.unitName(it) }, unit) { chosenUnit = it }
             }
         }
         item {
             ChartPanel {
-                Text(amountText(total, unit), color = Ink, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
+                Text(res.amountText(total, unit), color = Ink, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
                 val days = shown.map { it.epochDay }.distinct().size
-                Text("${amountText(shown.size.toLong(), ENTRIES)} on $days ${if (days == 1) "day" else "days"}", color = Ink)
+                Text(res.getString(R.string.entries_on_days, res.amountText(shown.size.toLong(), ENTRIES), days.toString()), color = Ink)
             }
         }
         if (total > 0) {
             item {
                 ChartPanel {
-                    Text(if (goal == null) "By goal" else "By activity", color = Ink, fontWeight = FontWeight.Bold)
+                    Text(res.getString(if (goal == null) R.string.by_goal else R.string.by_activity), color = Ink, fontWeight = FontWeight.Bold)
                     val colors = slices.mapIndexed { index, slice ->
                         if (slice.name == OTHER) otherColor else sliceColors[index % sliceColors.size]
                     }
                     val sum = slices.sumOf { it.value }.coerceAtLeast(1)
-                    val described = slices.joinToString { "${it.name} ${amountText(it.value, unit)}" }
+                    val described = slices.joinToString { "${res.sliceName(it.name)} ${res.amountText(it.value, unit)}" }
                     Canvas(
                         Modifier.size(170.dp).align(Alignment.CenterHorizontally)
                             .semantics { contentDescription = described }
@@ -181,9 +183,9 @@ fun StatsScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(14.dp).background(colors[index], RoundedCornerShape(4.dp)))
                             Spacer(Modifier.width(8.dp))
-                            Text(slice.name, Modifier.weight(1f), color = Ink)
+                            Text(res.sliceName(slice.name), Modifier.weight(1f), color = Ink)
                             Text(
-                                "${amountText(slice.value, unit)}  ${(slice.value * 100 + sum / 2) / sum}%",
+                                "${res.amountText(slice.value, unit)}  ${(slice.value * 100 + sum / 2) / sum}%",
                                 color = Ink, fontWeight = FontWeight.Bold
                             )
                         }
@@ -192,20 +194,20 @@ fun StatsScreen(
             }
             item {
                 ChartPanel {
-                    Text(if (period == Period.YEAR) "Month by month" else "Day by day", color = Ink, fontWeight = FontWeight.Bold)
+                    Text(res.getString(if (period == Period.YEAR) R.string.month_by_month else R.string.day_by_day), color = Ink, fontWeight = FontWeight.Bold)
                     val labels = DateTimeFormatter.ofPattern(if (period == Period.YEAR) "MMMM" else "EEE d MMM")
                     val highest = bars.maxOf { it.second }.coerceAtLeast(1)
                     val selected = bars.getOrNull(picked)
                     Text(
-                        if (selected != null) "${selected.first.format(labels)}: ${amountText(selected.second, unit)}"
-                        else "Highest: ${amountText(highest, unit)}. Tap a bar for its value.",
+                        if (selected != null) res.getString(R.string.label_value, selected.first.format(labels), res.amountText(selected.second, unit))
+                        else res.getString(R.string.highest_tap, res.amountText(highest, unit)),
                         color = Ink, fontSize = 13.sp
                     )
                     Row(Modifier.fillMaxWidth().height(130.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         bars.forEachIndexed { index, (date, value) ->
                             Box(
                                 Modifier.weight(1f).fillMaxHeight().clickable { picked = index }
-                                    .semantics { contentDescription = "${date.format(labels)}: ${amountText(value, unit)}" },
+                                    .semantics { contentDescription = "${date.format(labels)}: ${res.amountText(value, unit)}" },
                                 contentAlignment = Alignment.BottomCenter
                             ) {
                                 val share = if (value == 0L) 0.01f else (value.toFloat() / highest).coerceAtLeast(0.03f)
@@ -226,12 +228,12 @@ fun StatsScreen(
             }
         }
         if (shown.isEmpty()) {
-            item { ChartPanel { Text("Nothing logged in this period.", color = Ink) } }
+            item { ChartPanel { Text(res.getString(R.string.nothing_logged), color = Ink) } }
         }
         items(shown.sortedWith(compareByDescending<LogEntry> { it.epochDay }.thenByDescending { it.createdAt }), key = { it.id }) {
             val who = if (goal == null) "${names[it.goalId].orEmpty()} · " else ""
             Box(Modifier.padding(horizontal = 20.dp)) {
-                LogRow(it, "$who${dayLabel(it.epochDay)}", Paper, Ink) { edit(it) }
+                LogRow(it, "$who${res.dayLabel(it.epochDay)}", Paper, Ink) { edit(it) }
             }
         }
         item { Spacer(Modifier.height(16.dp)) }
@@ -241,6 +243,7 @@ fun StatsScreen(
 /** One entry, as it appears in a list. */
 @Composable
 fun LogRow(entry: LogEntry, caption: String, background: Color, ink: Color, open: () -> Unit) {
+    val res = words()
     Row(
         Modifier.fillMaxWidth().background(background, RoundedCornerShape(16.dp)).clickable(onClick = open).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -249,10 +252,10 @@ fun LogRow(entry: LogEntry, caption: String, background: Color, ink: Color, open
         Column(Modifier.weight(1f)) {
             Text(entry.activity, color = ink, fontWeight = FontWeight.Bold)
             if (entry.note.isNotEmpty()) Text(entry.note, color = ink, fontSize = 13.sp)
-            Text(caption + if (entry.audioFile != null) " · voice clip" else "", color = ink, fontSize = 12.sp)
+            Text(caption + if (entry.audioFile != null) res.getString(R.string.has_voice) else "", color = ink, fontSize = 12.sp)
         }
         if (entry.amount > 0) {
-            Text(amountText(entry.amount.toLong(), entry.unit), color = ink, fontWeight = FontWeight.ExtraBold)
+            Text(res.amountText(entry.amount.toLong(), entry.unit), color = ink, fontWeight = FontWeight.ExtraBold)
         }
     }
 }

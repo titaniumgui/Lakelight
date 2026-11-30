@@ -31,7 +31,7 @@ object BackupCrypto {
     private const val SALT_BYTES = 16
     private val MAGIC = "LKB1".toByteArray()
 
-    private const val WRONG = "Wrong password, or the file is damaged."
+    private val WRONG = BadBackup.Reason.WRONG_PASSWORD
 
     /** True if the stream starts like an encrypted backup. Leaves the stream where it was. */
     fun isEncrypted(input: InputStream): Boolean {

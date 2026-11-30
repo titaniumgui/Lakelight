@@ -1,5 +1,6 @@
 package io.github.lakelight.voice
 
+import io.github.lakelight.R
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -74,7 +75,7 @@ class VoiceCapture(private val context: Context, private val folder: File) {
 
     fun downloadLanguage(tag: String) {
         newRecognizer()?.triggerModelDownload(intent(tag))
-        problem = "Download requested. Record again once your phone has finished it."
+        problem = context.getString(R.string.voice_download_requested)
         languageMissing = false
     }
 
@@ -95,7 +96,7 @@ class VoiceCapture(private val context: Context, private val folder: File) {
         )
         if (microphone.state != AudioRecord.STATE_INITIALIZED) {
             microphone.release()
-            problem = "The microphone could not be opened. Another app may be using it."
+            problem = context.getString(R.string.voice_no_mic)
             return
         }
         microphone.startRecording()
@@ -141,7 +142,7 @@ class VoiceCapture(private val context: Context, private val folder: File) {
     private fun listen(id: Int, tag: String, queue: LinkedBlockingQueue<ByteArray>): Boolean {
         val active = newRecognizer()
         if (active == null) {
-            problem = "This phone has no on-device transcription. The clip is still recorded."
+            problem = context.getString(R.string.voice_no_transcription)
             return false
         }
         val (readEnd, writeEnd) = ParcelFileDescriptor.createPipe()
@@ -197,7 +198,7 @@ class VoiceCapture(private val context: Context, private val folder: File) {
             clip = file
         } else {
             file.delete()
-            problem = "Nothing was recorded."
+            problem = context.getString(R.string.voice_nothing)
         }
         phase = Phase.FINISHING
         finishIfReady()
@@ -293,11 +294,12 @@ class VoiceCapture(private val context: Context, private val folder: File) {
             when (error) {
                 SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> {
                     languageMissing = true
-                    problem = "This language is not downloaded yet. The clip is still recorded."
+                    problem = context.getString(R.string.voice_language_missing)
                 }
                 SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
-                    if (segments.isEmpty()) problem = "No words were recognised."
-                else -> problem = "Transcription stopped (code $error). The clip is still recorded."
+                    if (segments.isEmpty()) problem = context.getString(R.string.voice_no_words)
+                SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> problem = context.getString(R.string.voice_language_unsupported)
+                else -> problem = context.getString(R.string.voice_stopped, error.toString())
             }
             end()
         }

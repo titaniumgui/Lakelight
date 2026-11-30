@@ -25,10 +25,3 @@ fun averageSince(perWeek: List<Int>, weeks: List<Long>, startDay: Long): Double 
     val counted = perWeek.filterIndexed { index, _ -> weeks[index] + 7 > startDay }
     return if (counted.isEmpty()) 0.0 else counted.average()
 }
-
-/** "This week", "1 week ago", "5 weeks ago". */
-fun weekName(index: Int, count: Int): String = when (val ago = count - 1 - index) {
-    0 -> "This week"
-    1 -> "1 week ago"
-    else -> "$ago weeks ago"
-}

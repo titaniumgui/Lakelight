@@ -52,9 +52,11 @@ class LogTest {
         assertEquals(listOf(60L, 30L), year.takeLast(2).map { it.second })
     }
 
-    @Test fun wording() {
-        assertEquals("1 minute", amountText(1, "minutes"))
-        assertEquals("2 entries", amountText(2, ENTRIES))
+    @Test fun amountsAreFoundInArabicWithEitherKindOfDigit() {
+        assertEquals(20 to "minutes", SpokenAmount.find("تحدثت 20 دقيقة مع ناطق باللغة"))
+        assertEquals(15 to "minutes", SpokenAmount.find("قرأت ١٥ دقيقة"))
+        assertEquals(30 to "minutes", SpokenAmount.find("تدربت نصف ساعة"))
+        assertEquals(3 to "pages", SpokenAmount.find("رسمت 3 صفحات"))
     }
 
     @Test fun amountsAreFoundInEnglishAndGerman() {

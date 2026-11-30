@@ -1,5 +1,8 @@
 package io.github.lakelight.ui
 
+import java.util.Locale
+import java.time.format.TextStyle
+import io.github.lakelight.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,7 +49,6 @@ import androidx.compose.ui.unit.sp
 import io.github.lakelight.data.Goal
 import io.github.lakelight.data.LogEntry
 import io.github.lakelight.log.Period
-import io.github.lakelight.log.amountText
 import io.github.lakelight.log.range
 import io.github.lakelight.log.total
 import io.github.lakelight.log.units
@@ -81,8 +83,7 @@ fun HomeScreen(
     newGoal: () -> Unit,
     trophiesEarned: Int,
     openTrophies: () -> Unit,
-    openSound: () -> Unit,
-    openBackup: () -> Unit,
+    openSettings: () -> Unit,
     logs: List<LogEntry>,
     logProgress: (Goal) -> Unit,
     openStats: () -> Unit,
@@ -91,6 +92,7 @@ fun HomeScreen(
     bigOutlook: Outlook,
     editBigPicture: () -> Unit
 ) {
+    val res = words()
     val week = currentWeek().map { it.toEpochDay() }
     LazyColumn(
         Modifier.fillMaxSize().background(Night),
@@ -101,7 +103,7 @@ fun HomeScreen(
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp)) {
                 Text("Lakelight", color = Cream, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold)
                 Text(
-                    if (goals.isEmpty()) "Start your first world below." else "Your worlds. Pick one up where you left off.",
+                    res.getString(if (goals.isEmpty()) R.string.start_first_world else R.string.your_worlds),
                     color = Color(0xFFD9D0F5)
                 )
                 // Wraps onto a second line on narrow screens or with large text.
@@ -113,18 +115,15 @@ fun HomeScreen(
                     val colors = ButtonDefaults.outlinedButtonColors(contentColor = Glow)
                     if (goals.isNotEmpty()) {
                         OutlinedButton(openStats, Modifier.height(48.dp), colors = colors) {
-                            Text("Stats", fontWeight = FontWeight.Bold)
+                            Text(res.getString(R.string.stats), fontWeight = FontWeight.Bold)
                         }
                         OutlinedButton(openTrophies, Modifier.height(48.dp), colors = colors) {
                             Star(Color(0xFFF2A91E), 22.dp)
-                            Text("  Trophies: $trophiesEarned of ${Trophy.entries.size}", fontWeight = FontWeight.Bold)
+                            Text("  " + res.getString(R.string.trophies_count, trophiesEarned.toString(), Trophy.entries.size.toString()), fontWeight = FontWeight.Bold)
                         }
                     }
-                    OutlinedButton(openSound, Modifier.height(48.dp), colors = colors) {
-                        Text("Sound", fontWeight = FontWeight.Bold)
-                    }
-                    OutlinedButton(openBackup, Modifier.height(48.dp), colors = colors) {
-                        Text("Backup", fontWeight = FontWeight.Bold)
+                    OutlinedButton(openSettings, Modifier.height(48.dp), colors = colors) {
+                        Text(res.getString(R.string.settings), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -132,12 +131,12 @@ fun HomeScreen(
         if (goals.isNotEmpty()) {
             item {
                 FutureCard(
-                    heading = "My big picture",
-                    invitation = "What is all of this adding up to for you?",
+                    heading = res.getString(R.string.big_picture),
+                    invitation = res.getString(R.string.big_picture_invite),
                     text = bigPicture,
                     targetDay = bigDay,
                     outlook = bigOutlook,
-                    detail = "${bigOutlook.reached} of ${bigOutlook.total} milestones reached across ${goals.size} ${if (goals.size == 1) "goal" else "goals"}.",
+                    detail = res.getString(R.string.big_picture_detail, bigOutlook.reached.toString(), bigOutlook.total.toString(), goals.size.toString()),
                     card = Color(0xFFFFFAF0),
                     ink = Color(0xFF2A2140),
                     accent = Color(0xFF4A3A8C),
@@ -169,16 +168,16 @@ fun HomeScreen(
                     val next = own.firstOrNull { it.doneAt == null }?.title
                     Text(
                         when {
-                            next != null -> "Next: $next"
-                            own.isEmpty() -> "Add your first milestone"
-                            else -> "All milestones reached"
+                            next != null -> res.getString(R.string.next_item, next)
+                            own.isEmpty() -> res.getString(R.string.add_first_milestone)
+                            else -> res.getString(R.string.all_reached)
                         },
                         fontSize = 14.sp
                     )
                     Text(
                         // Past the target, "4 of 3" reads oddly.
-                        if (days > goal.weeklyTarget) "$days practice days this week, target ${goal.weeklyTarget}"
-                        else "$days of ${goal.weeklyTarget} practice days this week",
+                        if (days > goal.weeklyTarget) res.getString(R.string.days_over_target, days.toString(), goal.weeklyTarget.toString())
+                        else res.getString(R.string.days_of_target, days.toString(), goal.weeklyTarget.toString()),
                         fontSize = 13.sp, fontWeight = FontWeight.Bold
                     )
                     val todays = logs.count { it.goalId == goal.id && it.epochDay == LocalDate.now().toEpochDay() }
@@ -187,14 +186,14 @@ fun HomeScreen(
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = world.ink)
                     ) {
                         Text(
-                            if (todays == 0) "+ Log today's progress" else "+ Log more ($todays today)",
+                            if (todays == 0) res.getString(R.string.log_today) else res.getString(R.string.log_more, todays.toString()),
                             fontWeight = FontWeight.Bold
                         )
                     }
                     streaks[goal.id]?.let {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Flame(it.weeks > 0, 20.dp)
-                            Text(streakLabel(it), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Text(res.streakLabel(it), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -205,7 +204,7 @@ fun HomeScreen(
                 onClick = newGoal,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(56.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = Cream)
-            ) { Text("+ New goal", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+            ) { Text(res.getString(R.string.new_goal_button), fontSize = 16.sp, fontWeight = FontWeight.Bold) }
             Spacer(Modifier.height(16.dp))
         }
     }
@@ -232,6 +231,7 @@ fun GoalScreen(
     openStats: () -> Unit,
     editFuture: () -> Unit
 ) {
+    val res = words()
     val world = World.of(goal.world)
     val today = LocalDate.now()
     var showLastWeek by rememberSaveable(goal.id) { mutableStateOf(false) }
@@ -245,25 +245,25 @@ fun GoalScreen(
                 world.Scene(Modifier.fillMaxWidth().height(170.dp))
                 Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     val colors = ButtonDefaults.textButtonColors(containerColor = world.card, contentColor = world.ink)
-                    TextButton(back, colors = colors) { Text("Back", fontWeight = FontWeight.Bold) }
-                    TextButton(editGoal, colors = colors) { Text("Edit goal", fontWeight = FontWeight.Bold) }
+                    TextButton(back, colors = colors) { Text(res.getString(R.string.back), fontWeight = FontWeight.Bold) }
+                    TextButton(editGoal, colors = colors) { Text(res.getString(R.string.edit_goal), fontWeight = FontWeight.Bold) }
                 }
             }
         }
         item {
             Column(Modifier.padding(horizontal = 20.dp)) {
                 Text(goal.name, color = world.ink, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 34.sp)
-                Text("${world.label} world", color = world.ink, fontSize = 13.sp)
+                Text(res.getString(R.string.world_name_line, res.getString(world.label)), color = world.ink, fontSize = 13.sp)
             }
         }
 
         streak?.let { item { StreakCard(it, world) } }
 
-        item { Heading("Today's progress", world) }
+        item { Heading(res.getString(R.string.todays_progress), world) }
         val todays = logs.filter { it.epochDay == today.toEpochDay() }
         items(todays, key = { "l${it.id}" }) { entry ->
             Box(Modifier.padding(horizontal = 20.dp)) {
-                LogRow(entry, "Today", world.card, world.ink) { editLog(entry) }
+                LogRow(entry, res.getString(R.string.today), world.card, world.ink) { editLog(entry) }
             }
         }
         item {
@@ -273,16 +273,16 @@ fun GoalScreen(
                 Button(
                     logProgress, Modifier.fillMaxWidth().height(52.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = world.accent, contentColor = Color.White)
-                ) { Text("+ Log progress", fontWeight = FontWeight.Bold) }
-                Text("This week: ${amountText(week.total(unit), unit)}", color = world.ink, fontWeight = FontWeight.Bold)
+                ) { Text(res.getString(R.string.log_progress_button), fontWeight = FontWeight.Bold) }
+                Text(res.getString(R.string.this_week_total, res.amountText(week.total(unit), unit)), color = world.ink, fontWeight = FontWeight.Bold)
                 OutlinedButton(
                     openStats, Modifier.fillMaxWidth().height(48.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = world.ink)
-                ) { Text("See stats and charts", fontWeight = FontWeight.Bold) }
+                ) { Text(res.getString(R.string.see_stats), fontWeight = FontWeight.Bold) }
             }
         }
 
-        item { Heading("This week", world) }
+        item { Heading(res.getString(R.string.this_week), world) }
         item {
             val week = currentWeek(today)
             val lastWeek = week.map { it.minusWeeks(1) }
@@ -294,22 +294,22 @@ fun GoalScreen(
                 DayRow(week, today, practised, world, togglePractice)
                 val count = week.count { it.toEpochDay() in practised }
                 Text(
-                    if (count >= goal.weeklyTarget) "Target reached for this week." else "$count of ${goal.weeklyTarget} practice days. Tap a day to mark it.",
+                    if (count >= goal.weeklyTarget) res.getString(R.string.target_reached) else res.getString(R.string.days_tap, count.toString(), goal.weeklyTarget.toString()),
                     color = world.ink, fontSize = 13.sp
                 )
                 TextButton(
                     { showLastWeek = !showLastWeek },
                     colors = ButtonDefaults.textButtonColors(contentColor = world.ink)
-                ) { Text(if (showLastWeek) "Hide last week" else "Forgot a day? Show last week", fontWeight = FontWeight.Bold) }
+                ) { Text(res.getString(if (showLastWeek) R.string.hide_last_week else R.string.show_last_week), fontWeight = FontWeight.Bold) }
                 if (showLastWeek) {
                     DayRow(lastWeek, today, practised, world, togglePractice)
                     val earlier = lastWeek.count { it.toEpochDay() in practised }
-                    Text("Last week: $earlier practice days.", color = world.ink, fontSize = 13.sp)
+                    Text(res.getString(R.string.last_week_days, earlier.toString()), color = world.ink, fontSize = 13.sp)
                 }
             }
         }
 
-        item { Heading("Milestones", world) }
+        item { Heading(res.getString(R.string.milestones), world) }
         itemsIndexed(milestones, key = { _, it -> "m${it.id}" }) { index, milestone ->
             val done = milestone.doneAt != null
             // The gentle left and right sway turns the list into a winding path.
@@ -323,7 +323,7 @@ fun GoalScreen(
                         .background(if (done) world.accent else world.card)
                         .border(4.dp, world.accent, CircleShape)
                         .clickable { toggleMilestone(milestone) }
-                        .semantics { contentDescription = (if (done) "Mark not reached: " else "Mark reached: ") + milestone.title },
+                        .semantics { contentDescription = res.getString(if (done) R.string.mark_not_reached else R.string.mark_reached, milestone.title) },
                     contentAlignment = Alignment.Center
                 ) {
                     if (done) Text("✓", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
@@ -334,14 +334,14 @@ fun GoalScreen(
                         .clickable { editMilestone(milestone) }.padding(horizontal = 14.dp, vertical = 10.dp)
                 ) {
                     Text(milestone.title, color = world.ink, fontWeight = FontWeight.Bold)
-                    Text(if (done) "Reached" else "Tap to edit", color = world.ink, fontSize = 12.sp)
+                    Text(res.getString(if (done) R.string.reached else R.string.tap_to_edit), color = world.ink, fontSize = 12.sp)
                     milestone.audioFile?.let { PlayButton(world.ink) { play(it) } }
                 }
             }
         }
-        item { AddButton("+ Add a milestone", world) { editMilestone(null) } }
+        item { AddButton(res.getString(R.string.add_milestone), world) { editMilestone(null) } }
 
-        item { Heading("Where this leads", world) }
+        item { Heading(res.getString(R.string.where_this_leads), world) }
         item {
             val reachedDays = milestones.mapNotNull { milestone ->
                 milestone.doneAt?.let { Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay() }
@@ -353,12 +353,13 @@ fun GoalScreen(
             )
             val next = milestones.firstOrNull { it.doneAt == null }?.title
             FutureCard(
-                heading = "Future goal",
-                invitation = "What are these milestones leading to?",
+                heading = res.getString(R.string.future_goal),
+                invitation = res.getString(R.string.future_invite),
                 text = goal.future,
                 targetDay = goal.futureDay,
                 outlook = road,
-                detail = "${road.reached} of ${road.total} milestones reached." + (next?.let { " Next: $it" } ?: ""),
+                detail = res.getString(R.string.road_detail, road.reached.toString(), road.total.toString()) +
+                    (next?.let { "\n" + res.getString(R.string.next_item, it) } ?: ""),
                 card = world.card,
                 ink = world.ink,
                 accent = world.accent,
@@ -366,7 +367,7 @@ fun GoalScreen(
             )
         }
 
-        item { Heading("Notes and hints", world) }
+        item { Heading(res.getString(R.string.notes_and_hints), world) }
         items(notes, key = { "n${it.id}" }) { note ->
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp)
@@ -376,13 +377,13 @@ fun GoalScreen(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 val ink = Color(0xFF33280F)
-                Text(if (note.isHint) "Hint" else "Note", color = ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(res.getString(if (note.isHint) R.string.hint else R.string.note), color = ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text(note.text, color = ink)
                 note.audioFile?.let { PlayButton(ink) { play(it) } }
             }
         }
         item {
-            AddButton("+ Add a note or hint", world) { editNote(null) }
+            AddButton(res.getString(R.string.add_note), world) { editNote(null) }
             Spacer(Modifier.height(16.dp))
         }
     }
@@ -396,6 +397,7 @@ private fun DayRow(
     world: World,
     toggle: (Long, Boolean) -> Unit
 ) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    val res = words()
     week.forEach { date ->
         val day = date.toEpochDay()
         val on = day in practised
@@ -405,10 +407,10 @@ private fun DayRow(
                 .background(if (on) world.accent else Color.Transparent)
                 .border(2.dp, if (future) world.accent.copy(alpha = 0.3f) else world.accent, CircleShape)
                 .clickable(enabled = !future) { toggle(day, !on) }
-                .semantics { contentDescription = "$date ${if (on) "practised" else "not practised"}" },
+                .semantics { contentDescription = res.getString(if (on) R.string.day_practised else R.string.day_not_practised, date.toString()) },
             contentAlignment = Alignment.Center
         ) {
-            Text(date.dayOfWeek.name.take(1), color = if (on) Color.White else world.ink, fontWeight = FontWeight.Bold)
+            Text(date.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()), color = if (on) Color.White else world.ink, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -428,5 +430,5 @@ private fun AddButton(label: String, world: World, action: () -> Unit) =
 @Composable
 private fun PlayButton(color: Color, play: () -> Unit) =
     TextButton(play, contentPadding = PaddingValues(0.dp), colors = ButtonDefaults.textButtonColors(contentColor = color)) {
-        Text("▶ Play voice clip", fontWeight = FontWeight.Bold)
+        Text(words().getString(R.string.play_clip), fontWeight = FontWeight.Bold)
     }

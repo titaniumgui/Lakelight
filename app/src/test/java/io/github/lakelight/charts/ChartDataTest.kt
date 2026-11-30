@@ -27,11 +27,6 @@ class ChartDataTest {
         assertEquals(1.0, averageSince(listOf(0, 0, 3, 1), weeks, monday - 400), 0.001)
     }
 
-    @Test fun names() = assertEquals(
-        listOf("3 weeks ago", "2 weeks ago", "1 week ago", "This week"),
-        (0..3).map { weekName(it, 4) }
-    )
-
     @Test fun streakLengthIsReportedForEveryWeek() {
         val runs = mutableListOf<Int>()
         // Two good weeks, a miss with no freeze, then this week.

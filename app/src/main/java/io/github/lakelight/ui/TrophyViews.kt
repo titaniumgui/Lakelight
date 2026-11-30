@@ -1,5 +1,6 @@
 package io.github.lakelight.ui
 
+import io.github.lakelight.R
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -76,6 +77,7 @@ fun CelebrationDialog(celebration: Celebration, dismiss: () -> Unit) {
     val fall = remember(celebration) { Animatable(0f) }
     LaunchedEffect(celebration) { pop.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow)) }
     LaunchedEffect(celebration) { fall.animateTo(1f, tween(1600)) }
+    val res = words()
     val confetti = remember(celebration) { List(40) { Triple(Random.nextFloat(), Random.nextFloat(), Random.nextInt(4)) } }
 
     Dialog(onDismissRequest = dismiss) {
@@ -87,23 +89,23 @@ fun CelebrationDialog(celebration: Celebration, dismiss: () -> Unit) {
             ) {
                 Star(Gold, 110.dp, Modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value })
                 Text(
-                    if (celebration.milestone != null) "Milestone reached" else "Trophy earned",
+                    res.getString(if (celebration.milestone != null) R.string.milestone_reached else R.string.trophy_earned),
                     color = Ink, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold
                 )
                 celebration.milestone?.let { Text(it, color = Ink, textAlign = TextAlign.Center) }
                 if (celebration.reward.isNotEmpty()) {
-                    Text("Your reward: ${celebration.reward}", color = Ink, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Text(res.getString(R.string.your_reward, celebration.reward), color = Ink, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 }
                 celebration.trophies.forEach {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Star(Plum, 24.dp)
-                        Text("New trophy: ${it.title}", color = Plum, fontWeight = FontWeight.Bold)
+                        Text(res.getString(R.string.new_trophy, res.trophyTitle(it)), color = Plum, fontWeight = FontWeight.Bold)
                     }
                 }
                 Button(
                     dismiss, Modifier.fillMaxWidth().height(50.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Plum)
-                ) { Text("Keep going", fontWeight = FontWeight.Bold) }
+                ) { Text(res.getString(R.string.keep_going), fontWeight = FontWeight.Bold) }
             }
             Canvas(Modifier.matchParentSize()) {
                 if (fall.value < 1f) {
@@ -128,6 +130,7 @@ fun TrophyScreen(
     contentPadding: PaddingValues,
     back: () -> Unit
 ) {
+    val res = words()
     LazyColumn(
         Modifier.fillMaxSize().background(Night),
         contentPadding = contentPadding,
@@ -136,10 +139,10 @@ fun TrophyScreen(
         item {
             Column(Modifier.padding(horizontal = 20.dp).padding(top = 12.dp)) {
                 TextButton(back, colors = ButtonDefaults.textButtonColors(contentColor = Glow)) {
-                    Text("Back", fontWeight = FontWeight.Bold)
+                    Text(res.getString(R.string.back), fontWeight = FontWeight.Bold)
                 }
-                Text("Trophy cabinet", color = Cream, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-                Text("${earned.size} of ${Trophy.entries.size} earned", color = Color(0xFFD9D0F5))
+                Text(res.getString(R.string.trophy_cabinet), color = Cream, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                Text(res.getString(R.string.earned_count, earned.size.toString(), Trophy.entries.size.toString()), color = Color(0xFFD9D0F5))
             }
         }
         items(Trophy.entries.chunked(2)) { pair ->
@@ -153,7 +156,7 @@ fun TrophyScreen(
         }
         item {
             Text(
-                "Milestone collection", Modifier.padding(start = 20.dp, top = 12.dp),
+                res.getString(R.string.milestone_collection), Modifier.padding(start = 20.dp, top = 12.dp),
                 color = Cream, fontSize = 20.sp, fontWeight = FontWeight.Bold
             )
         }
@@ -165,8 +168,8 @@ fun TrophyScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 val ink = World.of(goal.world).ink
-                Text("${goal.name}: ${reached.size} ${if (reached.size == 1) "star" else "stars"}", color = ink, fontWeight = FontWeight.Bold)
-                if (reached.isEmpty()) Text("Reach a milestone to collect your first.", color = ink, fontSize = 13.sp)
+                Text(res.getString(R.string.goal_stars, goal.name, reached.size.toString()), color = ink, fontWeight = FontWeight.Bold)
+                if (reached.isEmpty()) Text(res.getString(R.string.first_star), color = ink, fontSize = 13.sp)
                 reached.forEach {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Star(Gold, 22.dp)
@@ -182,6 +185,7 @@ fun TrophyScreen(
 
 @Composable
 private fun TrophyTile(trophy: Trophy, earned: Boolean, modifier: Modifier) {
+    val res = words()
     val ink = if (earned) Ink else Color(0xFFE4DDFB)
     val shape = RoundedCornerShape(22.dp)
     Column(
@@ -191,8 +195,8 @@ private fun TrophyTile(trophy: Trophy, earned: Boolean, modifier: Modifier) {
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Star(if (earned) Gold else Color(0xFF7C70B5), 48.dp)
-        Text(trophy.title, color = ink, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        Text(trophy.how, color = ink, fontSize = 12.sp, lineHeight = 16.sp, textAlign = TextAlign.Center)
-        Text(if (earned) "Earned" else "Locked", color = ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(res.trophyTitle(trophy), color = ink, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(res.trophyHow(trophy), color = ink, fontSize = 12.sp, lineHeight = 16.sp, textAlign = TextAlign.Center)
+        Text(res.getString(if (earned) R.string.earned else R.string.locked), color = ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 }

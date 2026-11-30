@@ -8,20 +8,20 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /** The background loops: one for the home screen and one per world. Names match the worlds. */
-enum class Ambience(val label: String) {
-    HOME("Evening"),
-    WORKSHOP("Workshop"),
-    GARDEN("Birdsong"),
-    SNOW_GLOBE("Music box"),
-    LIBRARY("Quiet piano"),
-    ART_STUDIO("Marimba"),
-    MUSIC_ROOM("Arpeggios"),
-    TRAIL("Steady beat"),
-    KITCHEN("Simmering"),
-    OBSERVATORY("Starlight"),
-    DEEP_SEA("Waves"),
-    VOYAGE("Sea waltz"),
-    CLOCKWORK("Clockwork");
+enum class Ambience {
+    HOME,
+    WORKSHOP,
+    GARDEN,
+    SNOW_GLOBE,
+    LIBRARY,
+    ART_STUDIO,
+    MUSIC_ROOM,
+    TRAIL,
+    KITCHEN,
+    OBSERVATORY,
+    DEEP_SEA,
+    VOYAGE,
+    CLOCKWORK;
 
     companion object {
         /**

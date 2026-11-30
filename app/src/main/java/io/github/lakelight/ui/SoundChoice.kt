@@ -1,5 +1,6 @@
 package io.github.lakelight.ui
 
+import io.github.lakelight.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -14,9 +15,10 @@ import io.github.lakelight.sound.SILENT
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SoundChoice(selected: String, usual: String, withHome: Boolean = true, pick: (String) -> Unit) {
+    val res = words()
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(selected.isEmpty(), { pick("") }, { Text(usual) })
-        Ambience.entries.filter { withHome || it != Ambience.HOME }.forEach { FilterChip(selected == it.name, { pick(it.name) }, { Text(it.label) }) }
-        FilterChip(selected == SILENT, { pick(SILENT) }, { Text("Silent") })
+        Ambience.entries.filter { withHome || it != Ambience.HOME }.forEach { FilterChip(selected == it.name, { pick(it.name) }, { Text(res.soundName(it)) }) }
+        FilterChip(selected == SILENT, { pick(SILENT) }, { Text(res.getString(R.string.silent)) })
     }
 }

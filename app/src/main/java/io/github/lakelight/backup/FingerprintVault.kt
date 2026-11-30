@@ -1,5 +1,6 @@
 package io.github.lakelight.backup
 
+import io.github.lakelight.R
 import android.app.Activity
 import android.content.Context
 import android.hardware.biometrics.BiometricManager
@@ -56,7 +57,7 @@ class FingerprintVault(private val activity: Activity) {
         } catch (e: GeneralSecurityException) {
             return finish(false)
         }
-        prompt("Remember backup password", cipher, failed = { finish(false) }) { unlocked ->
+        prompt(activity.getString(R.string.vault_remember), cipher, failed = { finish(false) }) { unlocked ->
             val encoded = Charsets.UTF_8.encode(java.nio.CharBuffer.wrap(password))
             val bytes = ByteArray(encoded.remaining()).also { encoded.get(it) }
             try {
@@ -84,9 +85,9 @@ class FingerprintVault(private val activity: Activity) {
             // Adding a new fingerprint to the phone deliberately destroys the key.
             if (e !is GeneralSecurityException && e !is IOException && e !is NullPointerException) throw e
             forget()
-            return failed("Fingerprints on this phone changed. Type your password instead.")
+            return failed(activity.getString(R.string.vault_changed))
         }
-        prompt("Unlock backup password", cipher, failed) { unlocked ->
+        prompt(activity.getString(R.string.vault_unlock), cipher, failed) { unlocked ->
             try {
                 val bytes = unlocked.doFinal(Base64.decode(preferences.getString("password", "")!!, Base64.NO_WRAP))
                 val decoded = Charsets.UTF_8.decode(ByteBuffer.wrap(bytes))
@@ -95,7 +96,7 @@ class FingerprintVault(private val activity: Activity) {
                 done(password)
             } catch (e: GeneralSecurityException) {
                 forget()
-                failed("The saved password could not be read. Type it instead.")
+                failed(activity.getString(R.string.vault_unreadable))
             }
         }
     }
@@ -119,13 +120,13 @@ class FingerprintVault(private val activity: Activity) {
         BiometricPrompt.Builder(activity)
             .setTitle(title)
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-            .setNegativeButton("Use password", activity.mainExecutor) { _, _ -> failed(null) }
+            .setNegativeButton(activity.getString(R.string.vault_use_password), activity.mainExecutor) { _, _ -> failed(null) }
             .build()
             .authenticate(
                 BiometricPrompt.CryptoObject(cipher), CancellationSignal(), activity.mainExecutor,
                 object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                        result.cryptoObject?.cipher?.let(success) ?: failed("Fingerprint unlock did not work.")
+                        result.cryptoObject?.cipher?.let(success) ?: failed(activity.getString(R.string.vault_failed))
                     }
 
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {

@@ -1,6 +1,8 @@
 package io.github.lakelight.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
+import io.github.lakelight.R
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -20,9 +22,9 @@ private class Shape(val data: String, val color: Long) {
 
 /** A goal's look. The art is original and drawn on a 350 x 120 sheet. */
 enum class World(
-    val label: String,
+    @StringRes val label: Int,
     /** The kinds of goal it suits, shown when choosing. */
-    val subject: String,
+    @StringRes val subject: Int,
     val background: Color,
     val card: Color,
     val ink: Color,
@@ -31,7 +33,7 @@ enum class World(
     private val shapes: List<Shape>
 ) {
     WORKSHOP(
-        "Workshop", "Building and making", Color(0xFFF6E7CF), Color(0xFFFFF8EC), Color(0xFF3A2418), Color(0xFFA4480F), Color(0xFFF0C27B),
+        R.string.w_workshop, R.string.w_workshop_for, Color(0xFFF6E7CF), Color(0xFFFFF8EC), Color(0xFF3A2418), Color(0xFFA4480F), Color(0xFFF0C27B),
         listOf(
             Shape("M0 88H350V120H0z", 0xFF8A5A33),
             Shape("M30 40H110V88H30z", 0xFF1F6F6B),
@@ -41,7 +43,7 @@ enum class World(
         )
     ),
     GARDEN(
-        "Garden", "Health and habits", Color(0xFFE3F1D3), Color(0xFFFBFFF4), Color(0xFF1F3A22), Color(0xFF2F7D3A), Color(0xFFBFE6E0),
+        R.string.w_garden, R.string.w_garden_for, Color(0xFFE3F1D3), Color(0xFFFBFFF4), Color(0xFF1F3A22), Color(0xFF2F7D3A), Color(0xFFBFE6E0),
         listOf(
             Shape("M0 84Q90 56 180 84T350 78V120H0z", 0xFF6FAE4A),
             Shape("M0 102Q100 82 200 102T350 98V120H0z", 0xFF3F8A3C),
@@ -51,7 +53,7 @@ enum class World(
         )
     ),
     SNOW_GLOBE(
-        "Snow Globe", "Focus and exams", Color(0xFFDCEBF7), Color(0xFFF8FCFF), Color(0xFF152A4A), Color(0xFF1D4E9E), Color(0xFF27477E),
+        R.string.w_snow, R.string.w_snow_for, Color(0xFFDCEBF7), Color(0xFFF8FCFF), Color(0xFF152A4A), Color(0xFF1D4E9E), Color(0xFF27477E),
         listOf(
             Shape("M0 96Q90 66 190 94T350 88V120H0z", 0xFFEAF4FF),
             Shape("M70 92V60l26-22l26 22v32z", 0xFFC23B4A),
@@ -61,7 +63,7 @@ enum class World(
         )
     ),
     LIBRARY(
-        "Library", "Study and reading", Color(0xFFF1E4D4), Color(0xFFFFF9F0), Color(0xFF35221A), Color(0xFF8C2F39), Color(0xFF4A2E2A),
+        R.string.w_library, R.string.w_library_for, Color(0xFFF1E4D4), Color(0xFFFFF9F0), Color(0xFF35221A), Color(0xFF8C2F39), Color(0xFF4A2E2A),
         listOf(
             Shape("M0 96H350V120H0z", 0xFF2E1C18),
             Shape("M20 96V34h12v62zM48 96V28h14v68zM108 96V44h10v52zM236 96V30h14v66zM296 96V40h12v56z", 0xFFC94F4F),
@@ -71,7 +73,7 @@ enum class World(
         )
     ),
     ART_STUDIO(
-        "Art Studio", "Drawing and painting", Color(0xFFF7E6F0), Color(0xFFFFF9FC), Color(0xFF3B1F3A), Color(0xFF93307A), Color(0xFFF3D9E8),
+        R.string.w_art, R.string.w_art_for, Color(0xFFF7E6F0), Color(0xFFFFF9FC), Color(0xFF3B1F3A), Color(0xFF93307A), Color(0xFFF3D9E8),
         listOf(
             Shape("M0 98H350V120H0z", 0xFFB98C6A),
             Shape("M60 98l30-82h8l30 82h-9l-25-68l-25 68z", 0xFF6B4630),
@@ -81,7 +83,7 @@ enum class World(
         )
     ),
     MUSIC_ROOM(
-        "Music Room", "Music and singing", Color(0xFFE9E2F8), Color(0xFFFBF9FF), Color(0xFF261A45), Color(0xFF5B3CA8), Color(0xFF3B2A66),
+        R.string.w_music, R.string.w_music_for, Color(0xFFE9E2F8), Color(0xFFFBF9FF), Color(0xFF261A45), Color(0xFF5B3CA8), Color(0xFF3B2A66),
         listOf(
             Shape("M0 90H350V120H0z", 0xFF1F153A),
             Shape("M30 90h150v22H30z", 0xFFF7F3E8),
@@ -91,7 +93,7 @@ enum class World(
         )
     ),
     TRAIL(
-        "Mountain Trail", "Fitness and outdoors", Color(0xFFE4EEE9), Color(0xFFF8FDFA), Color(0xFF14332B), Color(0xFF1B6B52), Color(0xFFA9D4EA),
+        R.string.w_trail, R.string.w_trail_for, Color(0xFFE4EEE9), Color(0xFFF8FDFA), Color(0xFF14332B), Color(0xFF1B6B52), Color(0xFFA9D4EA),
         listOf(
             Shape("M0 100L90 30L160 100zM120 100L220 16L330 100z", 0xFF6D7F8C),
             Shape("M70 46L90 30l20 20l-12-5l-8 8l-8-8zM196 36l24-20l26 21l-14-4l-12 10l-10-9z", 0xFFFFFFFF),
@@ -101,7 +103,7 @@ enum class World(
         )
     ),
     KITCHEN(
-        "Kitchen", "Cooking and nutrition", Color(0xFFFBEBDD), Color(0xFFFFFAF5), Color(0xFF45231A), Color(0xFFB23A1E), Color(0xFFF6CFA8),
+        R.string.w_kitchen, R.string.w_kitchen_for, Color(0xFFFBEBDD), Color(0xFFFFFAF5), Color(0xFF45231A), Color(0xFFB23A1E), Color(0xFFF6CFA8),
         listOf(
             Shape("M0 90H350V120H0z", 0xFF9A6240),
             Shape("M44 90V58h76v32zM36 58h92v8H36zM72 58v-8h20v8z", 0xFFB23A1E),
@@ -111,7 +113,7 @@ enum class World(
         )
     ),
     OBSERVATORY(
-        "Observatory", "Science and coding", Color(0xFFDFE3F4), Color(0xFFF8F9FF), Color(0xFF15183A), Color(0xFF33409A), Color(0xFF141A44),
+        R.string.w_observatory, R.string.w_observatory_for, Color(0xFFDFE3F4), Color(0xFFF8F9FF), Color(0xFF15183A), Color(0xFF33409A), Color(0xFF141A44),
         listOf(
             Shape("M0 100Q100 80 200 100T350 96V120H0z", 0xFF2C3566),
             Shape("M50 100V66a34 34 0 0 1 68 0v34z", 0xFFC9D1EA),
@@ -121,7 +123,7 @@ enum class World(
         )
     ),
     DEEP_SEA(
-        "Deep Sea", "Calm and wellbeing", Color(0xFFDCF0F2), Color(0xFFF7FDFD), Color(0xFF0E3138), Color(0xFF0E6470), Color(0xFF12596B),
+        R.string.w_sea, R.string.w_sea_for, Color(0xFFDCF0F2), Color(0xFFF7FDFD), Color(0xFF0E3138), Color(0xFF0E6470), Color(0xFF12596B),
         listOf(
             Shape("M0 102Q60 88 130 104T350 96V120H0z", 0xFFE3C98E),
             Shape("M30 106q-14-30 2-44t0-34q22 18 6 36t4 42zM300 104q-12-24 2-36t0-28q20 16 6 30t2 34z", 0xFF2E9B76),
@@ -131,7 +133,7 @@ enum class World(
         )
     ),
     VOYAGE(
-        "Voyage", "Languages and travel", Color(0xFFE1EDF8), Color(0xFFF9FCFF), Color(0xFF132D45), Color(0xFF175E8C), Color(0xFFF7C9A0),
+        R.string.w_voyage, R.string.w_voyage_for, Color(0xFFE1EDF8), Color(0xFFF9FCFF), Color(0xFF132D45), Color(0xFF175E8C), Color(0xFFF7C9A0),
         listOf(
             Shape("M250 46a24 24 0 1 0 48 0a24 24 0 1 0 -48 0", 0xFFFFF0C2),
             Shape("M112 22l44 54h-44zM104 34L74 76h30z", 0xFFFFFFFF),
@@ -141,7 +143,7 @@ enum class World(
         )
     ),
     CLOCKWORK(
-        "Clockwork", "Money and career", Color(0xFFF3EAD3), Color(0xFFFFFBF0), Color(0xFF33270F), Color(0xFF7D5A0B), Color(0xFF4B3A24),
+        R.string.w_clockwork, R.string.w_clockwork_for, Color(0xFFF3EAD3), Color(0xFFFFFBF0), Color(0xFF33270F), Color(0xFF7D5A0B), Color(0xFF4B3A24),
         listOf(
             Shape("M0 100H350V120H0z", 0xFF2F2416),
             Shape("M50 56a34 34 0 1 0 68 0a34 34 0 1 0 -68 0", 0xFFD8A941),

@@ -1,5 +1,7 @@
 # Lakelight
 
+**English** · [العربية](README.ar.md)
+
 A playful Android app for tracking personal goals and projects. Every goal lives in its own
 little world, with milestones, a progress log, streaks, trophies and voice notes.
 
@@ -25,12 +27,13 @@ Developed by **Abdelrahman Fathy** and **Hassan Khallaf**.
   with a target date and pace estimate. A "big picture" goal spans all of them.
 - **Progress log:** record what you did, how much and when ("Speaking, 20 minutes"), then see
   totals, pie charts and bar charts by week, month or year.
-- **Voice:** record in English or German. You get the audio clip and an editable transcript with
+- **Voice:** record in English, German or Arabic. You get the audio clip and, where your phone can transcribe the language, an editable transcript with
   filler sounds removed, saved as a milestone, note, hint or log entry.
 - **Streaks and trophies:** weekly streaks with freezes, eleven trophies, celebrations and your
   own reward for each milestone.
 - **Twelve worlds,** each with its own art and background sound. Sounds can be changed or muted.
 - **Backups:** export and import a password-encrypted file, with optional fingerprint unlock.
+- **English and Arabic:** pick the language on first launch or in Settings. The layout mirrors for Arabic.
 - **Playback controls:** an in-app play bar and Android's media controls. Some phones also show
   them around the camera.
 

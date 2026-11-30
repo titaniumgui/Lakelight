@@ -1,7 +1,6 @@
 package io.github.lakelight.future
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
@@ -12,12 +11,12 @@ class OutlookTest {
 
     private fun daysAgo(vararg ago: Int) = ago.map { now - it }
 
-    private fun says(text: String, outlook: Outlook) = assertTrue(outlook.message, outlook.message.contains(text))
+    private fun says(status: Outlook.Status, outlook: Outlook) = assertEquals(status, outlook.status)
 
     @Test fun nothingToGoOnYet() {
-        says("Add milestones", outlook(emptyList(), 0, longAgo, null, today))
-        says("two weeks old", outlook(daysAgo(0), 3, now - 5, null, today))
-        says("No milestone in the last 8 weeks", outlook(daysAgo(100), 3, longAgo, null, today))
+        says(Outlook.Status.NO_MILESTONES, outlook(emptyList(), 0, longAgo, null, today))
+        says(Outlook.Status.TOO_NEW, outlook(daysAgo(0), 3, now - 5, null, today))
+        says(Outlook.Status.NO_RECENT, outlook(daysAgo(100), 3, longAgo, null, today))
     }
 
     @Test fun estimateFollowsRecentPace() {
@@ -30,15 +29,15 @@ class OutlookTest {
     }
 
     @Test fun comparesWithTheTargetDate() {
-        says("on track", outlook(daysAgo(3, 20), 3, longAgo, now + 28, today))
-        says("later than your target", outlook(daysAgo(3, 20), 3, longAgo, now + 27, today))
-        says("has passed", outlook(daysAgo(3), 3, longAgo, now - 1, today))
+        says(Outlook.Status.ON_TRACK, outlook(daysAgo(3, 20), 3, longAgo, now + 28, today))
+        says(Outlook.Status.LATE, outlook(daysAgo(3, 20), 3, longAgo, now + 27, today))
+        says(Outlook.Status.OVERDUE, outlook(daysAgo(3), 3, longAgo, now - 1, today))
     }
 
     @Test fun finished() {
         val done = outlook(daysAgo(3, 20), 2, longAgo, now - 1, today)
         assertEquals(null, done.weeksLeft)
         assertEquals(1f, done.share)
-        says("Every milestone", done)
+        says(Outlook.Status.ALL_DONE, done)
     }
 }

@@ -51,9 +51,3 @@ fun List<LogEntry>.bars(unit: String, period: Period, range: Pair<LocalDate, Loc
         start to within(start to end).total(unit)
     }
 }
-
-/** "20 minutes", "1 minute", "3 entries". */
-fun amountText(value: Long, unit: String): String {
-    val word = if (value == 1L) mapOf(ENTRIES to "entry", "minutes" to "minute", "pages" to "page", "words" to "word", "times" to "time")[unit] ?: unit else unit
-    return "$value $word"
-}

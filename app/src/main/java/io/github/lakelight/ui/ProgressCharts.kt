@@ -1,5 +1,10 @@
 package io.github.lakelight.ui
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import java.util.Locale
+import android.content.res.Resources
+import io.github.lakelight.R
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -46,7 +51,6 @@ import io.github.lakelight.charts.averageSince
 import io.github.lakelight.charts.countPerWeek
 import io.github.lakelight.charts.recentWeeks
 import io.github.lakelight.charts.runningTotal
-import io.github.lakelight.charts.weekName
 import io.github.lakelight.data.Goal
 import java.time.Instant
 import java.time.LocalDate
@@ -129,14 +133,15 @@ private fun WeekBars(values: List<Int>, color: Color, unit: (Int) -> String, cei
     var numbers by remember { mutableStateOf(false) }
     val top = maxOf(ceiling, values.maxOrNull() ?: 0, target ?: 0, 1)
     val chosen = picked.coerceIn(0, values.lastIndex)
+    val res = words()
 
-    Text("${weekName(chosen, values.size)}: ${unit(values[chosen])}", color = Ink, fontSize = 13.sp)
+    Text(res.getString(R.string.label_value, res.weekName(chosen, values.size), unit(values[chosen])), color = Ink, fontSize = 13.sp)
     Box(Modifier.fillMaxWidth().height(120.dp)) {
         Row(Modifier.fillMaxWidth().fillMaxHeight(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             values.forEachIndexed { index, value ->
                 Box(
                     Modifier.weight(1f).fillMaxHeight().clickable { picked = index }
-                        .semantics { contentDescription = "${weekName(index, values.size)}: ${unit(value)}" },
+                        .semantics { contentDescription = "${res.weekName(index, values.size)}: ${unit(value)}" },
                     contentAlignment = Alignment.BottomCenter
                 ) {
                     val share = if (value == 0) 0.01f else value.toFloat() / top
@@ -158,28 +163,32 @@ private fun WeekBars(values: List<Int>, color: Color, unit: (Int) -> String, cei
         }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(weekName(0, values.size), color = Ink, fontSize = 12.sp)
-        Text("This week", color = Ink, fontSize = 12.sp)
+        Text(res.weekName(0, values.size), color = Ink, fontSize = 12.sp)
+        Text(res.getString(R.string.this_week), color = Ink, fontSize = 12.sp)
     }
-    target?.let { Text("Dashed line: your target of $it days a week", color = Ink, fontSize = 12.sp) }
+    target?.let { Text(res.getString(R.string.your_target_line, it.toString()), color = Ink, fontSize = 12.sp) }
     TextButton({ numbers = !numbers }, colors = ButtonDefaults.textButtonColors(contentColor = Plum)) {
-        Text(if (numbers) "Hide numbers" else "Show numbers", fontWeight = FontWeight.Bold)
+        Text(res.getString(if (numbers) R.string.hide_numbers else R.string.show_numbers), fontWeight = FontWeight.Bold)
     }
     if (numbers) values.forEachIndexed { index, value ->
-        Text("${weekName(index, values.size)}: ${unit(value)}", color = Ink, fontSize = 13.sp)
+        Text(res.getString(R.string.label_value, res.weekName(index, values.size), unit(value)), color = Ink, fontSize = 13.sp)
     }
 }
 
 @Composable
 private fun TotalLine(values: List<Int>, color: Color) {
     val top = maxOf(values.lastOrNull() ?: 0, 1)
+    val res = words()
+    // The line runs the same way as the labels under it.
+    val mirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val described = res.getString(R.string.milestones_by_week, values.joinToString())
     Canvas(
         Modifier.fillMaxWidth().height(90.dp)
-            .semantics { contentDescription = "Milestones reached by week: ${values.joinToString()}" }
+            .semantics { contentDescription = described }
     ) {
         val inset = 6.dp.toPx()
         fun point(index: Int) = Offset(
-            inset + (size.width - 2 * inset) * index / (values.size - 1).coerceAtLeast(1),
+            (inset + (size.width - 2 * inset) * index / (values.size - 1).coerceAtLeast(1)).let { if (mirrored) size.width - it else it },
             size.height - inset - (size.height - 2 * inset) * values[index] / top
         )
         drawLine(Baseline, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
@@ -192,31 +201,32 @@ private fun TotalLine(values: List<Int>, color: Color) {
         drawCircle(color, 5.dp.toPx(), point(values.lastIndex))
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text("${weekName(0, values.size)}: ${values.first()}", color = Ink, fontSize = 12.sp)
-        Text("Now: ${values.last()}", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(res.getString(R.string.label_value, res.weekName(0, values.size), values.first().toString()), color = Ink, fontSize = 12.sp)
+        Text(res.getString(R.string.now_value, values.last().toString()), color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 }
 
 @Composable
 private fun MilestoneRing(reached: Int, total: Int, color: Color) {
+    val res = words()
     if (total == 0) {
-        Text("No milestones yet.", color = Ink)
+        Text(res.getString(R.string.no_milestones_yet), color = Ink)
         return
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Donut(listOf(reached.toLong(), (total - reached).toLong()), listOf(color, Rest), "$reached of $total milestones reached")
+        Donut(listOf(reached.toLong(), (total - reached).toLong()), listOf(color, Rest), res.getString(R.string.ring_description, reached.toString(), total.toString()))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Key(color, "Reached: $reached")
-            Key(Rest, "To go: ${total - reached}")
+            Key(color, res.getString(R.string.ring_reached, reached.toString()))
+            Key(Rest, res.getString(R.string.ring_to_go, (total - reached).toString()))
         }
     }
 }
 
-private fun days(count: Int) = "$count ${if (count == 1) "day" else "days"}"
-private fun weeksText(count: Int) = "$count ${if (count == 1) "week" else "weeks"}"
 
 /** Practice, streak and milestone charts for one goal. */
-fun LazyListScope.goalCharts(goal: Goal, records: Records, today: LocalDate) {
+fun LazyListScope.goalCharts(res: Resources, goal: Goal, records: Records, today: LocalDate) {
+    val days = { count: Int -> res.count(R.plurals.days, count) }
+    val weeksText = { count: Int -> res.count(R.plurals.weeks, count) }
     val short = recentWeeks(SHORT, today)
     val long = recentWeeks(LONG, today)
     val practised = records.practisedDays()[goal.id].orEmpty()
@@ -233,29 +243,30 @@ fun LazyListScope.goalCharts(goal: Goal, records: Records, today: LocalDate) {
     item {
         Tiles(
             listOf(
-                "${streak?.weeks ?: 0}" to "week streak now",
-                "${streak?.best ?: 0}" to "best streak",
-                "%.1f".format(average) to "days a week on average"
+                "${streak?.weeks ?: 0}" to res.getString(R.string.tile_streak_now),
+                "${streak?.best ?: 0}" to res.getString(R.string.tile_best_streak),
+                "%.1f".format(Locale.US, average) to res.getString(R.string.tile_average)
             )
         )
     }
     item {
-        ChartPanel("Practice days per week") {
-            WeekBars(perWeek, accent, ::days, ceiling = 7, target = goal.weeklyTarget)
+        ChartPanel(res.getString(R.string.practice_per_week)) {
+            WeekBars(perWeek, accent, days, ceiling = 7, target = goal.weeklyTarget)
         }
     }
     item {
-        ChartPanel("Streak length") {
-            Text("How long your run was at the end of each week", color = Ink, fontSize = 13.sp)
-            WeekBars(long.map { runs[it] ?: 0 }, Color(0xFFC2490F), ::weeksText, ceiling = 4)
+        ChartPanel(res.getString(R.string.streak_length)) {
+            Text(res.getString(R.string.streak_length_explain), color = Ink, fontSize = 13.sp)
+            WeekBars(long.map { runs[it] ?: 0 }, Color(0xFFC2490F), weeksText, ceiling = 4)
         }
     }
-    item { ChartPanel("Milestones") { MilestoneRing(reachedDays.size, total, accent) } }
-    item { ChartPanel("Milestones reached over time") { TotalLine(runningTotal(reachedDays, long), accent) } }
+    item { ChartPanel(res.getString(R.string.milestones)) { MilestoneRing(reachedDays.size, total, accent) } }
+    item { ChartPanel(res.getString(R.string.milestones_over_time)) { TotalLine(runningTotal(reachedDays, long), accent) } }
 }
 
 /** The same, across every goal. */
-fun LazyListScope.allCharts(records: Records, today: LocalDate) {
+fun LazyListScope.allCharts(res: Resources, records: Records, today: LocalDate) {
+    val days = { count: Int -> res.count(R.plurals.days, count) }
     val short = recentWeeks(SHORT, today)
     val practised = records.practisedDays()
     val perGoal = records.goals.map { it to countPerWeek(practised[it.id].orEmpty(), short) }
@@ -267,32 +278,32 @@ fun LazyListScope.allCharts(records: Records, today: LocalDate) {
     item {
         Tiles(
             listOf(
-                "${combined.sum()}" to "practice days, last $SHORT weeks",
-                "${reachedDays.size}" to "milestones reached",
-                "${streaks.values.maxOfOrNull { it.best } ?: 0}" to "week best streak"
+                "${combined.sum()}" to res.getString(R.string.tile_practice_days, SHORT.toString()),
+                "${reachedDays.size}" to res.getString(R.string.tile_milestones),
+                "${streaks.values.maxOfOrNull { it.best } ?: 0}" to res.getString(R.string.tile_week_best)
             )
         )
     }
     item {
-        ChartPanel("Where your practice went") {
+        ChartPanel(res.getString(R.string.where_practice_went)) {
             val sorted = perGoal.map { it.first.name to it.second.sum().toLong() }.filter { it.second > 0 }.sortedByDescending { it.second }
             if (sorted.isEmpty()) {
-                Text("No practice days in the last $SHORT weeks.", color = Ink)
+                Text(res.getString(R.string.no_practice_recent, SHORT.toString()), color = Ink)
             } else {
-                val shown = if (sorted.size <= 4) sorted else sorted.take(4) + ("Other" to sorted.drop(4).sumOf { it.second })
+                val shown = if (sorted.size <= 4) sorted else sorted.take(4) + (res.getString(R.string.other) to sorted.drop(4).sumOf { it.second })
                 val colors = shown.indices.map { if (it < 4) sliceColors[it] else otherColor }
                 val sum = shown.sumOf { it.second }
-                Donut(shown.map { it.second }, colors, shown.joinToString { "${it.first} ${it.second} days" }, Modifier.align(Alignment.CenterHorizontally))
+                Donut(shown.map { it.second }, colors, shown.joinToString { "${it.first} ${days(it.second.toInt())}" }, Modifier.align(Alignment.CenterHorizontally))
                 shown.forEachIndexed { index, (name, value) ->
                     Key(colors[index], "$name: ${days(value.toInt())} (${(value * 100 + sum / 2) / sum}%)")
                 }
             }
         }
     }
-    item { ChartPanel("All milestones") { MilestoneRing(reachedDays.size, total, Plum) } }
+    item { ChartPanel(res.getString(R.string.all_milestones)) { MilestoneRing(reachedDays.size, total, Plum) } }
     item {
-        ChartPanel("Consistency map") {
-            Text("Days practised each week. Darker means more. Oldest on the left.", color = Ink, fontSize = 13.sp)
+        ChartPanel(res.getString(R.string.consistency_map)) {
+            Text(res.getString(R.string.consistency_explain), color = Ink, fontSize = 13.sp)
             perGoal.forEach { (goal, counts) ->
                 Text(goal.name, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -313,15 +324,15 @@ fun LazyListScope.allCharts(records: Records, today: LocalDate) {
             }
         }
     }
-    item { ChartPanel("Practice days per week, all goals") { WeekBars(combined, Plum, ::days, ceiling = 4) } }
+    item { ChartPanel(res.getString(R.string.practice_all_goals)) { WeekBars(combined, Plum, days, ceiling = 4) } }
     item {
-        ChartPanel("Milestones by goal") {
+        ChartPanel(res.getString(R.string.milestones_by_goal)) {
             records.goals.forEach { goal ->
                 val own = records.milestones.filter { it.goalId == goal.id }
                 val reached = own.count { it.doneAt != null }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(goal.name, Modifier.weight(1f), color = Ink, fontSize = 13.sp)
-                    Text("$reached of ${own.size}", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(res.getString(R.string.x_of_y, reached.toString(), own.size.toString()), color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
                 Box(Modifier.fillMaxWidth().height(10.dp).background(Color(0xFFE6E0F5), RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp))) {
                     val share = if (own.isEmpty()) 0f else reached.toFloat() / own.size
@@ -331,6 +342,6 @@ fun LazyListScope.allCharts(records: Records, today: LocalDate) {
         }
     }
     item {
-        ChartPanel("Milestones reached over time") { TotalLine(runningTotal(reachedDays, recentWeeks(LONG, today)), Plum) }
+        ChartPanel(res.getString(R.string.milestones_over_time)) { TotalLine(runningTotal(reachedDays, recentWeeks(LONG, today)), Plum) }
     }
 }

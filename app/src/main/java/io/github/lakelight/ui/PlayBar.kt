@@ -1,5 +1,6 @@
 package io.github.lakelight.ui
 
+import java.util.Locale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,7 +35,7 @@ import io.github.lakelight.playback.ClipPlayer
 import io.github.lakelight.playback.NowPlaying
 import kotlinx.coroutines.delay
 
-private fun time(ms: Int) = "%d:%02d".format(ms / 60000, ms / 1000 % 60)
+private fun time(ms: Int) = "%d:%02d".format(Locale.US, ms / 60000, ms / 1000 % 60)
 
 /** Pause, stop and move around in the clip that is playing. */
 @Composable
@@ -54,16 +55,16 @@ fun PlayBar(now: NowPlaying, modifier: Modifier = Modifier) {
             Column(Modifier.weight(1f)) {
                 Text(now.title, color = Cream, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val shown = dragged?.toInt() ?: position
-                Text("${time(shown)} / ${time(now.durationMs)}", color = Cream, fontSize = 13.sp)
+                Text("\u2066${time(shown)} / ${time(now.durationMs)}\u2069", color = Cream, fontSize = 13.sp)
             }
             FilledIconButton(ClipPlayer::toggle, Modifier.size(48.dp), shape = CircleShape, colors = colors) {
                 Icon(
                     painterResource(if (now.playing) R.drawable.ic_pause else R.drawable.ic_play),
-                    contentDescription = if (now.playing) "Pause" else "Play"
+                    contentDescription = words().getString(if (now.playing) R.string.pause else R.string.play)
                 )
             }
             FilledIconButton(ClipPlayer::stop, Modifier.size(48.dp), shape = CircleShape, colors = colors) {
-                Icon(painterResource(R.drawable.ic_stop), contentDescription = "Stop")
+                Icon(painterResource(R.drawable.ic_stop), contentDescription = words().getString(R.string.stop))
             }
         }
         Slider(

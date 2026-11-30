@@ -1,5 +1,7 @@
 package io.github.lakelight.ui
 
+import android.content.res.Resources
+import io.github.lakelight.R
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -41,14 +43,14 @@ fun Flame(alive: Boolean, size: Dp) {
     }
 }
 
-fun streakLabel(streak: Streak) = when (streak.weeks) {
-    0 -> "No streak yet"
-    1 -> "1 week streak"
-    else -> "${streak.weeks} week streak"
+fun Resources.streakLabel(streak: Streak): String = when (streak.weeks) {
+    0 -> getString(R.string.no_streak)
+    else -> count(R.plurals.week_streak, streak.weeks)
 }
 
 @Composable
 fun StreakCard(streak: Streak, world: World) {
+    val res = words()
     Row(
         Modifier.padding(horizontal = 20.dp).fillMaxWidth()
             .background(world.card, RoundedCornerShape(20.dp)).padding(16.dp),
@@ -57,23 +59,23 @@ fun StreakCard(streak: Streak, world: World) {
     ) {
         Flame(streak.weeks > 0, 52.dp)
         Column {
-            Text(streakLabel(streak), color = world.ink, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+            Text(res.streakLabel(streak), color = world.ink, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
             Text(
                 when {
-                    streak.thisWeekCounted -> "This week is counted."
-                    streak.weeks > 0 -> "Meet your target or reach a milestone to add this week."
-                    else -> "Meet your target or reach a milestone to start one."
+                    streak.thisWeekCounted -> res.getString(R.string.week_counted)
+                    streak.weeks > 0 -> res.getString(R.string.streak_add_week)
+                    else -> res.getString(R.string.streak_start)
                 },
                 color = world.ink, fontSize = 13.sp
             )
             val next = streak.weeksToNextFreeze
             Text(
-                "Freezes saved: ${streak.freezes}" +
-                    if (next == null) "" else ". Next in $next ${if (next == 1) "week" else "weeks"}.",
+                res.getString(R.string.freezes_saved, streak.freezes.toString()) +
+                    if (next == null) "" else "\n" + res.getString(R.string.freeze_next, next.toString()),
                 color = world.ink, fontSize = 13.sp
             )
             if (streak.best > streak.weeks) {
-                Text("Best so far: ${streak.best} weeks", color = world.ink, fontSize = 13.sp)
+                Text(res.getString(R.string.best_so_far, streak.best.toString()), color = world.ink, fontSize = 13.sp)
             }
         }
     }
