@@ -1,5 +1,19 @@
 package io.github.lakelight
 
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Dialog
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.runtime.mutableIntStateOf
+import android.content.res.Resources
+import android.content.SharedPreferences
+import io.github.lakelight.ui.LanguagesScreen
+import io.github.lakelight.voice.languageName
+import io.github.lakelight.voice.suggestedLanguages
+import io.github.lakelight.voice.encodeLanguages
+import io.github.lakelight.voice.decodeLanguages
+import io.github.lakelight.voice.SpeechLanguages
 import android.content.Intent
 import android.content.ActivityNotFoundException
 import android.os.LocaleList
@@ -114,6 +128,7 @@ private sealed interface Overlay {
 class MainActivity : ComponentActivity() {
     private lateinit var store: Store
     private lateinit var voice: VoiceCapture
+    private lateinit var speech: SpeechLanguages
     private lateinit var sound: SoundPlayer
     private lateinit var backups: Backups
     private lateinit var vault: FingerprintVault
@@ -123,6 +138,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         store = Store(applicationContext)
         voice = VoiceCapture(applicationContext, store.clipFolder)
+        speech = SpeechLanguages(applicationContext)
+        speech.refresh()
         sound = SoundPlayer(applicationContext)
         backups = Backups(applicationContext, store.clipFolder)
         vault = FingerprintVault(this)
@@ -149,6 +166,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         voice.discard()
+        speech.release()
         sound.release()
         super.onDestroy()
     }
@@ -178,23 +196,51 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** The phone's own languages, most preferred first. */
+    private val phoneLanguages: List<String>
+        get() = Resources.getSystem().configuration.locales.let { list -> List(list.size()) { list[it].toLanguageTag() } }
+
+    /** The chosen spoken languages, or a suggestion if none have been chosen yet. */
+    private fun storedLanguages(preferences: SharedPreferences): List<String> =
+        decodeLanguages(preferences.getString("spokenLanguages", "").orEmpty()).ifEmpty {
+            // Someone updating keeps what they were recording in.
+            listOfNotNull(preferences.getString("language", null)).ifEmpty {
+                suggestedLanguages(phoneLanguages, speech.support)
+            }
+        }
+
     /** The welcome screen on first launch, the app afterwards. */
     @Composable
     private fun Root() {
         val preferences = remember { getSharedPreferences("settings", MODE_PRIVATE) }
         var welcomed by remember { mutableStateOf(preferences.getBoolean("welcomed", false)) }
+        var step by rememberSaveable { mutableIntStateOf(1) }
+        var picked by rememberSaveable { mutableStateOf("") }
         if (welcomed) {
             App()
-        } else {
+        } else if (step == 1) {
             WelcomeScreen(appLanguage, ::setAppLanguage) {
-                val edit = preferences.edit().putBoolean("welcomed", true)
-                // Recordings start in the language just chosen, unless one was already picked.
-                if (!preferences.contains("language") && appLanguage == "ar") edit.putString("language", "ar-SA")
                 // Choosing is remembered even if the phone's own language later changes.
                 setAppLanguage(appLanguage)
-                edit.apply()
-                welcomed = true
+                step = 2
             }
+        } else {
+            // Until something is ticked, the phone's own languages are suggested.
+            val chosen = decodeLanguages(picked).ifEmpty { suggestedLanguages(phoneLanguages, speech.support) }
+            BackHandler { step = 1 }
+            LanguagesScreen(
+                speech, chosen, { picked = encodeLanguages(it) }, phoneLanguages,
+                doneLabel = words().getString(R.string.welcome_start),
+                done = {
+                    preferences.edit()
+                        .putString("spokenLanguages", encodeLanguages(chosen))
+                        .putString("language", chosen.first())
+                        .putBoolean("welcomed", true)
+                        .apply()
+                    welcomed = true
+                },
+                contentPadding = WindowInsets.safeDrawing.asPaddingValues()
+            )
         }
     }
 
@@ -233,18 +279,30 @@ class MainActivity : ComponentActivity() {
         var openId by rememberSaveable { mutableLongStateOf(0L) }
         var overlay by remember { mutableStateOf<Overlay>(Overlay.None) }
         val preferences = remember { getSharedPreferences("settings", MODE_PRIVATE) }
-        var language by remember { mutableStateOf(preferences.getString("language", "en-US")!!) }
+        var spoken by remember { mutableStateOf(storedLanguages(preferences)) }
+        var language by remember { mutableStateOf(preferences.getString("language", null) ?: spoken.first()) }
+        var showLanguages by rememberSaveable { mutableStateOf(false) }
+        // Off until the user turns it on, and not carried in backups: it is consent for this phone.
+        var online by remember { mutableStateOf(preferences.getBoolean("onlineTranscription", false)) }
+        // Opened over the recording panel, so a recording in progress is not lost.
+        var pickingLanguages by remember { mutableStateOf(false) }
+        fun keepLanguages(tags: List<String>) {
+            spoken = tags
+            if (language !in tags) language = tags.first()
+            preferences.edit().putString("spokenLanguages", encodeLanguages(tags)).putString("language", language).apply()
+        }
         val goal = goals.firstOrNull { it.id == openId }
         val close = { overlay = Overlay.None }
 
+        fun startRecording() = voice.start(language, useOnline = online)
         val askForMicrophone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) voice.start(language)
+            if (granted) startRecording()
             else Toast.makeText(this, getString(R.string.mic_needed), Toast.LENGTH_LONG).show()
         }
         val record = {
             ClipPlayer.stop()
             sound.hush()
-            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) voice.start(language)
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startRecording()
             else askForMicrophone.launch(Manifest.permission.RECORD_AUDIO)
         }
 
@@ -267,7 +325,7 @@ class MainActivity : ComponentActivity() {
         fun fingerprintNotSaved() {
             Toast.makeText(this, getString(R.string.fingerprint_not_set), Toast.LENGTH_SHORT).show()
         }
-        fun settings() = Settings(language, sound.musicVolume, sound.effectsVolume, sound.homeSound, bigPicture, bigDay)
+        fun settings() = Settings(language, sound.musicVolume, sound.effectsVolume, sound.homeSound, bigPicture, bigDay, encodeLanguages(spoken))
         /** Runs one backup step, turning any failure into a message. */
         fun backupTask(task: suspend () -> Unit) {
             busy = true
@@ -338,6 +396,7 @@ class MainActivity : ComponentActivity() {
         // Declared last, so Back leaves the stats before leaving the goal underneath.
         BackHandler(enabled = showStats) { showStats = false }
         BackHandler(enabled = showSettings) { showSettings = false }
+        BackHandler(enabled = showLanguages) { showLanguages = false }
         // Declared after Settings, so Back leaves About first.
         BackHandler(enabled = showAbout) { showAbout = false }
         fun newEntry(goalId: Long, note: String = "", clip: String? = null): Overlay.Log {
@@ -354,13 +413,13 @@ class MainActivity : ComponentActivity() {
         }
 
         Scaffold(
-            containerColor = goal?.takeUnless { showTrophies || showStats || showSettings }?.let { World.of(it.world).background } ?: Night,
+            containerColor = goal?.takeUnless { showTrophies || showStats || showSettings || showLanguages }?.let { World.of(it.world).background } ?: Night,
             floatingActionButtonPosition = FabPosition.Center,
             bottomBar = {
                 ClipPlayer.now?.let { PlayBar(it, Modifier.navigationBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp)) }
             },
             floatingActionButton = {
-                if (goals.isNotEmpty() && !showTrophies && !showStats && !showSettings) {
+                if (goals.isNotEmpty() && !showTrophies && !showStats && !showSettings && !showLanguages) {
                     ExtendedFloatingActionButton(
                         onClick = { overlay = Overlay.Voice },
                         containerColor = Ember,
@@ -376,16 +435,24 @@ class MainActivity : ComponentActivity() {
             )
             if (showAbout) {
                 AboutScreen(padding, { showAbout = false }, packageManager.getPackageInfo(packageName, 0).versionName.orEmpty(), ::openLink)
+            } else if (showLanguages) {
+                LanguagesScreen(
+                    speech, spoken, ::keepLanguages, phoneLanguages,
+                    doneLabel = res.getString(R.string.done), done = { showLanguages = false }, contentPadding = padding,
+                    online = online
+                )
             } else if (showSettings) {
                 SettingsScreen(
                     padding,
                     back = { showSettings = false },
                     appLanguage = appLanguage,
                     setAppLanguage = ::setAppLanguage,
-                    recordingLanguage = language,
-                    setRecordingLanguage = {
-                        language = it
-                        preferences.edit().putString("language", it).apply()
+                    spokenNames = spoken.joinToString(" · ") { languageName(it, resources.configuration.locales[0]) },
+                    openLanguages = { showLanguages = true },
+                    online = online,
+                    setOnline = {
+                        online = it
+                        preferences.edit().putBoolean("onlineTranscription", it).apply()
                     },
                     openSound = { overlay = Overlay.Sound },
                     openBackup = {
@@ -475,6 +542,20 @@ class MainActivity : ComponentActivity() {
         }
 
         celebration?.let { CelebrationDialog(it) { celebration = null } }
+
+        if (pickingLanguages) {
+            Dialog(
+                onDismissRequest = { pickingLanguages = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+            ) {
+                LanguagesScreen(
+                    speech, spoken, ::keepLanguages, phoneLanguages,
+                    doneLabel = res.getString(R.string.done), done = { pickingLanguages = false },
+                    contentPadding = WindowInsets.safeDrawing.asPaddingValues(),
+                    online = online
+                )
+            }
+        }
 
         when (val open = overlay) {
             Overlay.None -> {}
@@ -650,6 +731,8 @@ class MainActivity : ComponentActivity() {
                                 backups.replace(pending)
                                 val restored = pending.data.settings
                                 language = restored.language
+                                val restoredSpoken = decodeLanguages(restored.spoken).ifEmpty { listOf(restored.language) }
+                                keepLanguages(if (restored.language in restoredSpoken) restoredSpoken else restoredSpoken + restored.language)
                                 preferences.edit().putString("language", restored.language).apply()
                                 sound.setVolumes(restored.musicVolume, restored.effectsVolume)
                                 sound.chooseHomeSound(restored.homeSound)
@@ -744,6 +827,10 @@ class MainActivity : ComponentActivity() {
                         language = it
                         preferences.edit().putString("language", it).apply()
                     },
+                    languages = spoken,
+                    speech = speech,
+                    online = online,
+                    manageLanguages = { pickingLanguages = true },
                     record = record,
                     play = { play(it, res.getString(R.string.new_recording)) },
                     dismiss = done,

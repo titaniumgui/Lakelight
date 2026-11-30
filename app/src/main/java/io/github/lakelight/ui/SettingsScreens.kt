@@ -14,18 +14,21 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -86,8 +89,11 @@ fun SettingsScreen(
     back: () -> Unit,
     appLanguage: String,
     setAppLanguage: (String) -> Unit,
-    recordingLanguage: String,
-    setRecordingLanguage: (String) -> Unit,
+    /** Names of the spoken languages, for the row's second line. */
+    spokenNames: String,
+    openLanguages: () -> Unit,
+    online: Boolean,
+    setOnline: (Boolean) -> Unit,
     openSound: () -> Unit,
     openBackup: () -> Unit,
     openBigPicture: () -> Unit,
@@ -99,10 +105,17 @@ fun SettingsScreen(
             Text(res.getString(R.string.app_language), color = Ink, fontWeight = FontWeight.Bold)
             Choices(appLanguages, appLanguage, setAppLanguage)
         }
+        Row(res.getString(R.string.spoken_languages), spokenNames, openLanguages)
         Panel {
-            Text(res.getString(R.string.recording_language), color = Ink, fontWeight = FontWeight.Bold)
-            Choices(recordingLanguages, recordingLanguage, setRecordingLanguage)
-            Text(res.getString(R.string.recording_language_note), color = Ink, fontSize = 13.sp)
+            // The whole line is the switch, so it is read out with its name.
+            androidx.compose.foundation.layout.Row(
+                Modifier.fillMaxWidth().toggleable(online, role = Role.Switch, onValueChange = setOnline),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(res.getString(R.string.online_title), Modifier.weight(1f), color = Ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Switch(online, null)
+            }
+            Text(res.getString(R.string.online_note), color = Ink, fontSize = 13.sp)
         }
         Row(res.getString(R.string.sound_row), res.getString(R.string.sound_row_note), openSound)
         Row(res.getString(R.string.backup_row), res.getString(R.string.backup_row_note), openBackup)
@@ -145,9 +158,9 @@ fun AboutScreen(contentPadding: PaddingValues, back: () -> Unit, version: String
     }
 }
 
-/** Shown once, on first launch. Picking a language takes effect straight away. */
+/** The first welcome step. Picking a language takes effect straight away. */
 @Composable
-fun WelcomeScreen(appLanguage: String, setAppLanguage: (String) -> Unit, start: () -> Unit) {
+fun WelcomeScreen(appLanguage: String, setAppLanguage: (String) -> Unit, next: () -> Unit) {
     val res = words()
     Column(
         Modifier.fillMaxSize().background(Night).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -179,8 +192,8 @@ fun WelcomeScreen(appLanguage: String, setAppLanguage: (String) -> Unit, start: 
             }
         }
         Button(
-            start, Modifier.fillMaxWidth().height(56.dp),
+            next, Modifier.fillMaxWidth().height(56.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Ember)
-        ) { Text(res.getString(R.string.welcome_start), fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+        ) { Text(res.getString(R.string.continue_), fontSize = 18.sp, fontWeight = FontWeight.Bold) }
     }
 }

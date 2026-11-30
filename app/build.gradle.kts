@@ -13,10 +13,11 @@ android {
         applicationId = "io.github.lakelight"
         minSdk = 33
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
         // Lets a second copy with its own empty data be installed for testing: -PtestCopy
         if (project.hasProperty("testCopy")) applicationIdSuffix = ".testcopy"
+        manifestPlaceholders["appLabel"] = if (project.hasProperty("testCopy")) "Lakelight Test" else "@string/app_name"
     }
 
     // The signing key and its password are passed in by scripts/build-release.ps1 and are never

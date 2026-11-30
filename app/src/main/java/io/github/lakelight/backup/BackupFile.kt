@@ -1,5 +1,8 @@
 package io.github.lakelight.backup
 
+import io.github.lakelight.voice.isLanguageTag
+import io.github.lakelight.voice.encodeLanguages
+import io.github.lakelight.voice.decodeLanguages
 import io.github.lakelight.data.Goal
 import io.github.lakelight.data.LogEntry
 import io.github.lakelight.data.Milestone
@@ -18,7 +21,8 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 data class Settings(val language: String, val musicVolume: Int, val effectsVolume: Int, val homeSound: String = "",
-    val bigPicture: String = "", val bigDay: Long = 0)
+    val bigPicture: String = "", val bigDay: Long = 0,
+    val spoken: String = "")
 
 data class BackupData(
     val createdAt: Long,
@@ -162,7 +166,7 @@ object BackupFile {
             JSONObject().put("language", data.settings.language)
                 .put("musicVolume", data.settings.musicVolume).put("effectsVolume", data.settings.effectsVolume)
                 .put("homeSound", data.settings.homeSound)
-                .put("bigPicture", data.settings.bigPicture).put("bigDay", data.settings.bigDay)
+                .put("spoken", data.settings.spoken).put("bigPicture", data.settings.bigPicture).put("bigDay", data.settings.bigDay)
         )
         .toString()
 
@@ -214,12 +218,13 @@ object BackupFile {
                 TargetChange(it.getLong("goalId"), it.getLong("fromMonday"), it.getInt("days").coerceIn(1, 7))
             },
             settings = Settings(
-                settings.getString("language").takeIf { it in listOf("en-US", "de-DE", "ar-SA") } ?: "en-US",
+                settings.getString("language").takeIf(::isLanguageTag) ?: "en-US",
                 settings.getInt("musicVolume").coerceIn(0, 100),
                 settings.getInt("effectsVolume").coerceIn(0, 100),
                 settings.optString("homeSound"),
                 settings.optString("bigPicture"),
-                settings.optLong("bigDay")
+                settings.optLong("bigDay"),
+                encodeLanguages(decodeLanguages(settings.optString("spoken")))
             ),
             logs = logs
         )

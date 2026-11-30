@@ -1,5 +1,10 @@
 package io.github.lakelight.ui
 
+import io.github.lakelight.voice.languageName
+import io.github.lakelight.voice.SpeechLanguages
+import io.github.lakelight.voice.LanguageStatus
+import io.github.lakelight.voice.Download
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.annotation.StringRes
 import io.github.lakelight.R
 import androidx.compose.foundation.horizontalScroll
@@ -154,9 +159,6 @@ fun GoalDialog(
     )
 }
 
-/** Languages a clip can be recorded in. Transcription depends on the phone. */
-val recordingLanguages = listOf("en-US" to R.string.lang_en, "de-DE" to R.string.lang_de, "ar-SA" to R.string.lang_ar)
-
 /** Speaking: record, check the transcript, then save it into a goal. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -166,6 +168,12 @@ fun VoiceSheet(
     startGoalId: Long,
     language: String,
     setLanguage: (String) -> Unit,
+    /** The languages this person speaks. */
+    languages: List<String>,
+    speech: SpeechLanguages,
+    /** True when recordings are sent to the phone's online speech service. */
+    online: Boolean,
+    manageLanguages: () -> Unit,
     record: () -> Unit,
     play: (String) -> Unit,
     dismiss: () -> Unit,
@@ -193,9 +201,28 @@ fun VoiceSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(res.getString(R.string.say_it), fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                recordingLanguages.forEach { (tag, label) ->
-                    FilterChip(tag == language, { setLanguage(tag) }, { Text(res.getString(label)) }, enabled = !busy)
+            val display = LocalConfiguration.current.locales[0]
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                languages.forEach { tag ->
+                    FilterChip(tag == language, { setLanguage(tag) }, { Text(languageName(tag, display)) }, enabled = !busy)
+                }
+                FilterChip(false, manageLanguages, { Text(res.getString(R.string.more_languages)) }, enabled = !busy)
+            }
+            val state = speech.support?.statusOf(language)
+            if (online) {
+                Text(res.getString(R.string.voice_online_note), fontSize = 13.sp)
+            } else if (state == LanguageStatus.CLIP_ONLY) {
+                Text(res.getString(R.string.voice_try_online), fontSize = 13.sp)
+            }
+            // Offered before recording, so a missing language is not a surprise afterwards.
+            if (!online && !busy && state == LanguageStatus.CAN_DOWNLOAD) {
+                val download = speech.downloads[language]
+                if (download is Download.Percent) {
+                    Text(res.getString(R.string.lang_downloading_percent, download.done.toString()))
+                } else if (download == Download.Requested || download == Download.Scheduled) {
+                    Text(res.getString(R.string.lang_downloading))
+                } else {
+                    OutlinedButton({ speech.download(language) }) { Text(res.getString(R.string.download_language)) }
                 }
             }
             Button(
@@ -215,9 +242,6 @@ fun VoiceSheet(
                 )
             }
             voice.problem?.let { Text(it, color = Ember) }
-            if (voice.languageMissing && !busy) {
-                OutlinedButton({ voice.downloadLanguage(language) }) { Text(res.getString(R.string.download_language)) }
-            }
             OutlinedTextField(
                 text, { text = it }, Modifier.fillMaxWidth(),
                 label = { Text(res.getString(R.string.transcript_label)) }, minLines = 3, readOnly = busy

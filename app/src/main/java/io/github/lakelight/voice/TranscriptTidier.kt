@@ -9,6 +9,8 @@ object TranscriptTidier {
     private val english = fillers("u+m+|u+h+m*|e+r+m+|er|h+m+|m{2,}")
     private val german = fillers("ä+h+m*|ö+h+m*|e+h+m+|h+m+|m{2,}")
     // Only unmistakable hesitations: "آه" and "اه" can mean yes, so they stay.
+    // For other languages, only sounds that are not words anywhere: "er" means "he" in Dutch.
+    private val other = fillers("h+m{2,}|m{3,}")
     private val arabic = fillers("[اأإآ]م{2,}|م{3,}|ا+هم+")
 
     /** A filler stands alone: not part of a word, and not a unit after a number ("5 mm"). */
@@ -21,7 +23,8 @@ object TranscriptTidier {
         val pattern = when {
             languageTag.startsWith("de") -> german
             languageTag.startsWith("ar") -> arabic
-            else -> english
+            languageTag.startsWith("en") -> english
+            else -> other
         }
         // A filler set off by commas ("want, uh, to") takes both commas with it.
         val enclosed = Regex(",\\s*(?:${pattern.pattern.removeSuffix("[,.…]*")}),", RegexOption.IGNORE_CASE)

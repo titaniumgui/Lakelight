@@ -12,3 +12,6 @@ keystore.properties
 release/
 # Early experiment, kept locally only
 voice-test/
+# Local downloads from the dropped built-in speech model
+third_party/
+.cxx/

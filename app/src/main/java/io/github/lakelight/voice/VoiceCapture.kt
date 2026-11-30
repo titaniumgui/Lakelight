@@ -28,11 +28,12 @@ import kotlin.concurrent.thread
 private const val RATE = 16000
 private const val MAX_BYTES = RATE * 2 * 60 * 5 // five minutes
 private const val WAIT_FOR_TEXT_MS = 4000L
+private const val WAIT_FOR_ONLINE_MS = 15000L
 
 /**
- * Records a voice clip and transcribes it on the phone at the same time. The app owns the
- * microphone and feeds a copy of the audio to the recognizer. The clip is kept even when
- * transcription fails. All public functions are called on the main thread.
+ * Records a voice clip and transcribes it at the same time: on the phone, or by the phone's
+ * online speech service if the user has turned that on. The app owns the microphone and feeds
+ * a copy of the audio to the recognizer. The clip is kept even when transcription fails. All public functions are called on the main thread.
  */
 class VoiceCapture(private val context: Context, private val folder: File) {
     enum class Phase { IDLE, RECORDING, FINISHING, DONE }
@@ -54,6 +55,7 @@ class VoiceCapture(private val context: Context, private val folder: File) {
     private var partial = ""
     private var language = "en-US"
     private var session = 0
+    private var online = false
     private var audioDone = false
     private var textDone = false
     @Volatile private var capturing = false
@@ -67,24 +69,22 @@ class VoiceCapture(private val context: Context, private val folder: File) {
 
     private fun newRecognizer(): SpeechRecognizer? {
         recognizer?.destroy()
-        recognizer = if (SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) {
-            SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
-        } else null
+        recognizer = when {
+            // The phone's usual speech service, which does its work on its maker's servers.
+            online -> if (SpeechRecognizer.isRecognitionAvailable(context)) SpeechRecognizer.createSpeechRecognizer(context) else null
+            SpeechRecognizer.isOnDeviceRecognitionAvailable(context) -> SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+            else -> null
+        }
         return recognizer
-    }
-
-    fun downloadLanguage(tag: String) {
-        newRecognizer()?.triggerModelDownload(intent(tag))
-        problem = context.getString(R.string.voice_download_requested)
-        languageMissing = false
     }
 
     /** The caller must already hold the microphone permission. */
     @SuppressLint("MissingPermission")
-    fun start(tag: String) {
+    fun start(tag: String, useOnline: Boolean = false) {
         if (phase == Phase.RECORDING || phase == Phase.FINISHING) return
         discard()
         language = tag
+        online = useOnline
 
         val bufferSize = maxOf(
             AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT),
@@ -142,7 +142,7 @@ class VoiceCapture(private val context: Context, private val folder: File) {
     private fun listen(id: Int, tag: String, queue: LinkedBlockingQueue<ByteArray>): Boolean {
         val active = newRecognizer()
         if (active == null) {
-            problem = context.getString(R.string.voice_no_transcription)
+            problem = context.getString(if (online) R.string.voice_online_failed else R.string.voice_no_transcription)
             return false
         }
         val (readEnd, writeEnd) = ParcelFileDescriptor.createPipe()
@@ -174,6 +174,8 @@ class VoiceCapture(private val context: Context, private val folder: File) {
         return true
     }
 
+    private val waitForText get() = if (online) WAIT_FOR_ONLINE_MS else WAIT_FOR_TEXT_MS
+
     fun stop() {
         if (phase != Phase.RECORDING) return
         capturing = false
@@ -184,7 +186,7 @@ class VoiceCapture(private val context: Context, private val folder: File) {
                 textDone = true
                 finishIfReady()
             }
-        }, WAIT_FOR_TEXT_MS)
+        }, waitForText)
     }
 
     private fun audioFinished(id: Int, file: File, written: Int) {
@@ -208,7 +210,7 @@ class VoiceCapture(private val context: Context, private val folder: File) {
                 textDone = true
                 finishIfReady()
             }
-        }, WAIT_FOR_TEXT_MS)
+        }, waitForText)
     }
 
     private fun finishIfReady() {
@@ -298,6 +300,9 @@ class VoiceCapture(private val context: Context, private val folder: File) {
                 }
                 SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
                     if (segments.isEmpty()) problem = context.getString(R.string.voice_no_words)
+                SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
+                SpeechRecognizer.ERROR_SERVER, SpeechRecognizer.ERROR_SERVER_DISCONNECTED ->
+                    problem = context.getString(if (online) R.string.voice_online_failed else R.string.voice_stopped, error.toString())
                 SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> problem = context.getString(R.string.voice_language_unsupported)
                 else -> problem = context.getString(R.string.voice_stopped, error.toString())
             }
