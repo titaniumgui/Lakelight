@@ -165,7 +165,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        voice.discard()
+        voice.release()
         speech.release()
         sound.release()
         super.onDestroy()

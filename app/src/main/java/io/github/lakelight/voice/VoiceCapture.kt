@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.util.Log
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -50,7 +51,7 @@ class VoiceCapture(private val context: Context, private val folder: File) {
         private set
 
     private val main = Handler(Looper.getMainLooper())
-    private var recognizer: SpeechRecognizer? = null
+    private val recognizers = Recognizers(context)
     private val segments = mutableListOf<String>()
     private var partial = ""
     private var language = "en-US"
@@ -66,17 +67,6 @@ class VoiceCapture(private val context: Context, private val folder: File) {
         .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         // Asks for punctuation and capitals. Recognizers that cannot do it ignore this.
         .putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY)
-
-    private fun newRecognizer(): SpeechRecognizer? {
-        recognizer?.destroy()
-        recognizer = when {
-            // The phone's usual speech service, which does its work on its maker's servers.
-            online -> if (SpeechRecognizer.isRecognitionAvailable(context)) SpeechRecognizer.createSpeechRecognizer(context) else null
-            SpeechRecognizer.isOnDeviceRecognitionAvailable(context) -> SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
-            else -> null
-        }
-        return recognizer
-    }
 
     /** The caller must already hold the microphone permission. */
     @SuppressLint("MissingPermission")
@@ -140,14 +130,9 @@ class VoiceCapture(private val context: Context, private val folder: File) {
 
     /** Starts transcription. Returns false if this phone cannot transcribe at all. */
     private fun listen(id: Int, tag: String, queue: LinkedBlockingQueue<ByteArray>): Boolean {
-        val active = newRecognizer()
-        if (active == null) {
-            problem = context.getString(if (online) R.string.voice_online_failed else R.string.voice_no_transcription)
-            return false
-        }
         val (readEnd, writeEnd) = ParcelFileDescriptor.createPipe()
-        active.setRecognitionListener(Listener(id))
-        active.startListening(
+        val started = recognizers.start(
+            online, Listener(id),
             intent(tag)
                 .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, readEnd)
                 .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
@@ -155,6 +140,12 @@ class VoiceCapture(private val context: Context, private val folder: File) {
                 .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, RATE)
                 .putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE)
         )
+        if (!started) {
+            readEnd.close()
+            writeEnd.close()
+            problem = context.getString(if (online) R.string.voice_online_failed else R.string.voice_no_transcription)
+            return false
+        }
         // Its own thread, so a slow recognizer never stalls the recording.
         thread {
             try {
@@ -231,8 +222,7 @@ class VoiceCapture(private val context: Context, private val folder: File) {
     fun discard() {
         session++
         capturing = false
-        recognizer?.destroy()
-        recognizer = null
+        recognizers.cancel()
         clip?.delete()
         clip = null
         segments.clear()
@@ -241,6 +231,12 @@ class VoiceCapture(private val context: Context, private val folder: File) {
         problem = null
         languageMissing = false
         phase = Phase.IDLE
+    }
+
+    /** Call once, when the screen goes away for good. */
+    fun release() {
+        discard()
+        recognizers.release()
     }
 
     private fun wavHeader(size: Int): ByteArray {
@@ -267,6 +263,7 @@ class VoiceCapture(private val context: Context, private val folder: File) {
         }
 
         private fun end() {
+            recognizers.ended()
             textDone = true
             finishIfReady()
         }
@@ -293,6 +290,8 @@ class VoiceCapture(private val context: Context, private val folder: File) {
 
         override fun onError(error: Int) {
             if (id != session) return
+            Log.w("Lakelight", "Speech error $error, online=$online")
+            if (error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED) recognizers.drop(online)
             when (error) {
                 SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> {
                     languageMissing = true
